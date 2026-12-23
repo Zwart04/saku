@@ -1,25 +1,21 @@
 package id.zwart.saku
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.widget.RemoteViews
 
 /**
- * Widget "Saku hari ini": total pengeluaran hari ini + tombol buka aplikasi.
+ * Widget "Saku hari ini": total pengeluaran hari ini + tombol catat.
  */
 class SakuWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val prefs = context.getSharedPreferences("saku_native", Context.MODE_PRIVATE)
         val total = if (prefs.getString("widget_day", null) == java.time.LocalDate.now().toString())
-            prefs.getLong("widget_total_today", -1L) else -1L
-        for (id in appWidgetIds) {
-            appWidgetManager.updateAppWidget(id, buildViews(context, total))
-        }
+            prefs.getLong(MainActivity.KEY_WIDGET_TOTAL, -1L) else -1L
+        appWidgetManager.updateAppWidget(appWidgetIds, buildViews(context, total))
     }
 
     companion object {
@@ -29,13 +25,8 @@ class SakuWidgetProvider : AppWidgetProvider() {
                 R.id.widget_total,
                 if (total < 0) "Buka Saku" else "Rp${format(total)}"
             )
-            val openApp = PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, openApp)
+            views.setOnClickPendingIntent(R.id.widget_root, SakuStatus.openApp(context))
+            views.setOnClickPendingIntent(R.id.widget_add, SakuStatus.openApp(context, add = true))
             return views
         }
 

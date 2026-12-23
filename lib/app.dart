@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'agent.dart';
 import 'ai_model.dart';
+import 'inbox.dart';
 import 'local_ai.dart';
 import 'models.dart';
 import 'ocr.dart';
@@ -38,6 +39,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
   var ai = LocalAi();
   final model = AiModel();
   bool answering = false;
+  bool quickAddOpen = false;
   final voice = VoiceHelper();
   StreamSubscription<Object?>? notifications;
   Future<void> writes = Future.value();
@@ -81,7 +83,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused && !answering) _releaseAi();
     if (state == AppLifecycleState.resumed) {
       _refreshAccess();
-      if (ready) SakuChannel.updateWidget(todayTotal(expenses, DateTime.now()));
+      if (onboarded == true) _queue(_sync);
     }
   }
 
@@ -138,66 +140,43 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     await SakuChannel.updateWidget(todayTotal(e, DateTime.now()));
   }
 
+  Future<void> _sync() async {
+    await _reload();
+    if (mounted) await SakuChannel.syncNotifications();
+  }
+
   Future<void> _notification(Object? raw) async {
     if (raw is! Map || !mounted) return;
+    if (raw['quickAdd'] == true) {
+      if (answering) return _notice('Hentikan jawaban AI sebelum mencatat.');
+      if (!ready) {
+        setState(() => tab = 4);
+        return _notice('Pilih folder untuk menyimpan catatan.');
+      }
+      unawaited(_showQuickAdd());
+      return;
+    }
     if (raw['isTest'] == true) {
       _notice('Notifikasi uji diterima. Tidak masuk pengeluaran.');
       return;
     }
-    final pkg = raw['package'];
-    final stamp = raw['timestamp'];
-    final key = raw['key'];
-    final all = packages.contains('*');
-    if (stamp is! int ||
-        key is! String ||
-        pkg is! String ||
-        (!all && !packages.contains(pkg)))
+    if (raw['tab'] == 1 || raw['tab'] == 3) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      setState(() => tab = raw['tab'] as int);
       return;
-    final title = raw['title']?.toString() ?? '';
-    final text = raw['text']?.toString() ?? '';
-    final parsed = MoneyAgent.parseNotification(title, text);
-    if (parsed == null) return;
-    final id = 'notif-$key-$stamp';
-    if (expenses.any((e) => e.id == id) || pendings.any((p) => p.id == id))
-      return;
-    final (amount, merchant) = parsed;
-    final category = MoneyAgent.personalCategory(
-      merchant,
+    }
+    final message = await recordNotification(
+      raw,
+      widget.repo,
+      packages,
+      autoAdd,
+      ready,
       expenses,
-      MoneyAgent.guessNotifCategory('$merchant $title $text'),
+      pendings,
     );
-    final note = 'Dari $pkg';
-    final direct = autoAdd && !all;
-    final saved = direct
-        ? await widget.repo.add(
-            Expense(
-              id: id,
-              timestamp: stamp,
-              amount: amount,
-              category: category,
-              merchant: merchant,
-              note: note,
-              source: 'notification',
-            ),
-          )
-        : await widget.repo.addPending(
-            PendingExpense(
-              id: id,
-              timestamp: stamp,
-              amount: amount,
-              category: category,
-              merchant: merchant,
-              rawText: note,
-              source: 'notification',
-            ),
-          );
-    if (!saved) return _notice(saveError);
+    if (message == null || !mounted) return;
     await _reload();
-    _notice(
-      direct
-          ? '${formatRupiah(amount)} tercatat.'
-          : 'Ada transaksi baru di Perlu dicek.',
-    );
+    _notice(message);
   }
 
   Future<void> _answer(String text) async {
@@ -305,6 +284,10 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
           await widget.repo.saveDashboard(result.cards)
               ? result.message
               : saveError,
+        AgentInfo() when result.isReport && !ready =>
+          'Pilih folder data di Setelan agar laporan bisa dibaca.',
+        AgentInfo() when result.isReport && pendings.isNotEmpty =>
+          '${result.message}\nBelum dihitung: ${pendings.length} draf di tab Cek (semua periode).',
         AgentInfo() => result.message,
       };
       if (message == null) {
@@ -395,7 +378,13 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
           3 => ConfirmTab(
             pendings: drafts,
             notifOk: notifOk,
-            status: '',
+            status: !ready
+                ? 'Pilih folder di Setelan untuk menyimpan transaksi.'
+                : packages.isEmpty
+                ? 'Pilih sumber transaksi di Setelan → Aplikasi pilihan.'
+                : !notifOk
+                ? 'Izinkan akses notifikasi agar Saku bisa membaca transaksi.'
+                : '',
             onOpenSettings: _guide,
             onAccept: (id) => _save(() => widget.repo.acceptPending(id)),
             onReject: (id) => _save(() => widget.repo.rejectPending(id)),
@@ -419,11 +408,13 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
             onFolder: () async {
               if (answering)
                 return _notice('Hentikan jawaban AI sebelum mengganti folder.');
-              if (await SakuChannel.pickFolder() && mounted) {
-                chats.clear();
-                ai.clearHistory();
-                _queue(_reload);
-              }
+              _queue(() async {
+                if (await SakuChannel.pickFolder() && mounted) {
+                  chats.clear();
+                  ai.clearHistory();
+                  await _sync();
+                }
+              });
             },
             onAutoAdd: (enabled) async {
               await widget.store.setAutoAddNotifications(enabled);
@@ -440,7 +431,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
                     : 'Ekspor gagal.',
               ),
             ),
-            onReload: () => _queue(_reload),
+            onReload: () => _queue(_sync),
           ),
         },
       ),
@@ -482,6 +473,8 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
   }
 
   Future<void> _showQuickAdd() async {
+    if (quickAddOpen) return;
+    quickAddOpen = true;
     final command = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -489,7 +482,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: QuickAddSheet(voice: voice),
       ),
-    );
+    ).whenComplete(() => quickAddOpen = false);
     if (!mounted || command == null) return;
     if (command == '::scan') {
       await _openScan();

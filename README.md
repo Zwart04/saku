@@ -13,6 +13,9 @@ Saku mengikuti tema HP, termasuk latar hitam AMOLED dalam mode gelap. Ketuk Lipa
 3. Buka **Pembaca notifikasi** dan berikan izin Android bila ingin menggunakan fitur ini. Gunakan **Uji notifikasi** untuk memeriksa akses. Simulasi tidak menambah pengeluaran.
 4. Buka **Cek**, koreksi nama atau kategori, lalu konfirmasi atau abaikan. Hanya transaksi yang dikonfirmasi masuk ringkasan, kecuali jika **Catat tanpa konfirmasi** diaktifkan. Android dapat membatasi layanan di latar belakang; periksa mutasi untuk memastikan tidak ada transaksi terlewat.
 
+Ketuk **Laporan sekarang** atau tanyakan `AI: buatkan laporan hari ini`. Saku menghitung pengeluaran yang tersimpan tanpa perlu mengunduh model. Draf tidak ikut dijumlahkan. Saat penyiapan, tombol suara Lipat memutar celoteh lokal tanpa memakai mikrofon.
+
+**Notifikasi transaksi** menampilkan nominal, aplikasi dan kategori setelah tersimpan. Ketuk **Perlu dicek** untuk meninjau draf atau **Tercatat** untuk membuka laporan. Atur privasi layar kunci di Android. Notifikasi yang belum diproses dapat menunggu di penyimpanan privat hingga 48 jam (maksimal 128). **Tampilkan notifikasi tetap** dan **Tambahkan widget** menyediakan pintasan Catat. Menyembunyikan status tidak mematikan pembacaan. Jika sering terputus, periksa **Aktivitas latar belakang**.
 Tombol tambah membuka catatan cepat dan input suara. Pengenalan suara mengikuti layanan dan pengaturan perangkat. Pemindai menggunakan ML Kit lokal. Periksa pilihan baris struk dan jumlah sebelum menyimpan. Baris total, tunai, dan kembalian tidak dicentang otomatis.
 
 **Ekspor CSV** memperbarui `money_agent_export.csv` di folder data. Salin berkas lama terlebih dahulu jika ingin menyimpan versi sebelumnya.

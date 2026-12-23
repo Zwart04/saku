@@ -4,6 +4,7 @@ import 'ai_model.dart';
 import 'charts.dart';
 import 'mascot.dart';
 import 'models.dart';
+import 'notification_controls.dart';
 import 'review.dart';
 import 'theme.dart';
 
@@ -550,6 +551,11 @@ class _AgentTabState extends State<AgentTab> {
                     'Rekap minggu ini',
                   ),
                   (
+                    Icons.insights_rounded,
+                    'Laporan sekarang',
+                    'Buatkan laporan bulan ini',
+                  ),
+                  (
                     Icons.savings_rounded,
                     'Tips hemat',
                     'Bagaimana cara lebih hemat?',
@@ -725,12 +731,13 @@ class SettingsTab extends StatelessWidget {
           child: Text('Pengaturan', style: _title),
         ),
         group('Pencatatan otomatis', [
-          rowTile(
-            Icons.notifications_none_rounded,
-            'Pembaca notifikasi',
-            onGuide,
-            notifOk ? 'Akses diizinkan' : 'Panduan aktivasi',
+          NotificationControls(
+            ready: ready,
+            hasApps: allApps || selected > 0,
+            onGuide: onGuide,
           ),
+          if (!ready)
+            rowTile(Icons.folder_open_rounded, 'Pilih folder', onFolder),
           rowTile(
             Icons.apps_rounded,
             'Aplikasi pilihan',
@@ -769,11 +776,8 @@ class SettingsTab extends StatelessWidget {
                   : 'Qwen3 0.6B · Unduhan opsional 397 MB',
             ),
           ),
-          rowTile(
-            Icons.folder_open_rounded,
-            ready ? 'Ganti folder' : 'Pilih folder',
-            onFolder,
-          ),
+          if (ready)
+            rowTile(Icons.folder_open_rounded, 'Ganti folder', onFolder),
           rowTile(Icons.refresh_rounded, 'Muat ulang data', onReload),
           rowTile(
             Icons.file_download_outlined,

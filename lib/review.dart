@@ -87,7 +87,9 @@ class ConfirmTab extends StatelessWidget {
                       ),
                       SizedBox(height: 6),
                       Text(
-                        'Dari notifikasi bank dan dompet.\nCek kategorinya, lalu konfirmasi.',
+                        status.isEmpty
+                            ? 'Dari notifikasi bank dan dompet.\nCek kategorinya, lalu konfirmasi.'
+                            : status,
                         style: TextStyle(
                           color: context.colors.onSurfaceVariant,
                           fontSize: 15,

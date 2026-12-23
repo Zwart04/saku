@@ -84,6 +84,20 @@ void main() {
           contains('Rp86.500'),
         );
         expect(answer('AI: total bulan ini'), contains('Rp86.500'));
+        for (final text in [
+          'AI: buatkan laporan sekarang',
+          'Tolong tampilkan laporanku hari ini',
+          'Analisis pengeluaranku bulan ini',
+        ]) {
+          expect(
+            answer(text),
+            allOf(contains('Rp86.500'), contains('Makanan: Rp58.000')),
+          );
+        }
+        expect(
+          answer('AI: buatkan laporan kemarin'),
+          contains('Belum ada pengeluaran'),
+        );
         expect(
           answer('AI: Bagaimana cara menabung secara rutin?'),
           allOf(contains('transfer otomatis'), isNot(contains('Rp'))),

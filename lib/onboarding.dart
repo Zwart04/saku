@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'mascot.dart';
+import 'notification_controls.dart';
 import 'saku_channel.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -99,31 +101,16 @@ class OnboardingGate extends StatefulWidget {
   State<OnboardingGate> createState() => _OnboardingGateState();
 }
 
-class _OnboardingGateState extends State<OnboardingGate>
-    with WidgetsBindingObserver {
+class _OnboardingGateState extends State<OnboardingGate> {
   String? _folder;
-  bool _access = false;
   List<String>? _picked;
   String? _suggestion;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _refreshAccess();
     _loadSelection();
     _loadFolder();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshAccess();
   }
 
   Future<void> _loadSelection() async {
@@ -144,11 +131,6 @@ class _OnboardingGateState extends State<OnboardingGate>
       _picked = matches.keys.toList();
       if (matches.isNotEmpty) _suggestion = matches.values.join(', ');
     });
-  }
-
-  Future<void> _refreshAccess() async {
-    final enabled = await widget.store.notifAccessGranted();
-    if (mounted) setState(() => _access = enabled);
   }
 
   Future<void> _loadFolder() async {
@@ -173,11 +155,37 @@ class _OnboardingGateState extends State<OnboardingGate>
     }
   }
 
-  Future<void> _openSettings() async {
-    await Navigator.push<bool>(
+  Future<void> _start() async {
+    final picked = _picked!;
+    final done = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => NotificationGuide(packages: _picked!)),
+      MaterialPageRoute(
+        builder: (context) => _SetupPage(
+          action: 'Lanjutkan ke Saku',
+          onPressed: () => Navigator.pop(context, true),
+          children: [
+            const _LipatGuide('Terakhir, pilih izin yang kamu butuhkan.'),
+            const _Heading(
+              'Izin dan pintasan',
+              'Semua opsional. Kamu bisa melewati langkah ini dan mengatur izin nanti di Pengaturan.',
+            ),
+            _Panel(
+              child: NotificationControls(
+                ready: _folder != null,
+                hasApps: picked.isNotEmpty,
+                onGuide: () => Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => NotificationGuide(packages: picked),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
+    if (mounted && done == true) widget.onDone(picked);
   }
 
   Future<void> _chooseApps() async {
@@ -205,15 +213,16 @@ class _OnboardingGateState extends State<OnboardingGate>
           : _folder == null
           ? 'Jelajahi tanpa folder'
           : 'Mulai pakai Saku',
-      onPressed: _picked == null ? null : () => widget.onDone(_picked!),
+      onPressed: _picked == null ? null : _start,
       children: [
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: Mascot(size: 104, mood: Mood.happy),
+        _LipatGuide(
+          _folder == null
+              ? 'Hai, aku Lipat! Pilih folder untuk menyimpan catatanmu.'
+              : 'Folder siap! Mau catat otomatis dari aplikasi bank?',
         ),
         const _Heading(
-          'Halo, aku Saku.',
-          'Ketik “kopi 18 ribu” di chat. Aku catat dan hitung pengeluaranmu langsung di HP, tanpa internet.',
+          'Selamat datang di Saku',
+          'Ketik “kopi 18 ribu” di chat. Saku mencatatnya langsung di HP, tanpa internet.',
         ),
         const _Section('Penyimpanan'),
         _Panel(
@@ -226,28 +235,17 @@ class _OnboardingGateState extends State<OnboardingGate>
         ),
         const _Section('Catat otomatis · Opsional'),
         _Panel(
-          child: Column(
-            children: [
-              _choice(
-                Icons.account_balance_outlined,
-                'Pilih aplikasi',
-                _suggestion != null
-                    ? 'Dipilih otomatis: $_suggestion. Ketuk untuk meninjau atau membatalkan.'
-                    : _picked?.contains('*') == true
-                    ? 'Semua aplikasi · hanya draf'
-                    : count == 0
-                    ? 'Nonaktif · belum ada pilihan'
-                    : '$count aplikasi dipilih',
-                _picked == null ? null : _chooseApps,
-              ),
-              const Divider(height: 1, indent: 54),
-              _choice(
-                Icons.notifications_outlined,
-                'Akses notifikasi',
-                _access ? 'Diizinkan' : 'Belum diizinkan',
-                _picked == null ? null : _openSettings,
-              ),
-            ],
+          child: _choice(
+            Icons.account_balance_outlined,
+            'Pilih aplikasi',
+            _suggestion != null
+                ? 'Dipilih otomatis: $_suggestion. Ketuk untuk meninjau atau membatalkan.'
+                : _picked?.contains('*') == true
+                ? 'Semua aplikasi · hanya draf'
+                : count == 0
+                ? 'Nonaktif · belum ada pilihan'
+                : '$count aplikasi dipilih',
+            _picked == null ? null : _chooseApps,
           ),
         ),
         const SizedBox(height: 12),
@@ -274,6 +272,79 @@ class _OnboardingGateState extends State<OnboardingGate>
     ),
     onTap: onTap,
   );
+}
+
+class _LipatGuide extends StatefulWidget {
+  final String message;
+  const _LipatGuide(this.message);
+
+  @override
+  State<_LipatGuide> createState() => _LipatGuideState();
+}
+
+class _LipatGuideState extends State<_LipatGuide> {
+  int greeting = 0;
+
+  Future<void> _replay() async {
+    setState(() => greeting++);
+    try {
+      await SakuChannel.apps.invokeMethod<void>('lipatVoice');
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Suara Lipat tidak tersedia.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Mascot(size: 84, mood: Mood.happy, greeting: greeting),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(20),
+                  topRight: Radius.circular(20),
+                  bottomRight: Radius.circular(20),
+                  bottomLeft: Radius.circular(4),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.message,
+                        style: _label.copyWith(
+                          fontSize: 15,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Putar suara Lipat',
+                      color: colors.onPrimaryContainer,
+                      icon: const Icon(Icons.volume_up_rounded),
+                      onPressed: _replay,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class NotificationAppPicker extends StatefulWidget {

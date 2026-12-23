@@ -95,6 +95,10 @@ class SakuRepo {
       JsonSerde.expensesFromJson,
     );
     if (list == null) return false;
+    if (more.length == 1 &&
+        more.first.source == 'notification' &&
+        list.any((e) => e.id == more.first.id))
+      return true;
     list.addAll(more);
     list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return SakuChannel.writeFile(

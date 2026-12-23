@@ -45,8 +45,10 @@ class SakuChannel {
 
   static Future<bool> writeFile(String name, String content) async {
     try {
-      return await folder.invokeMethod<bool>(
-              'write', {'name': name, 'content': content}) ??
+      return await folder.invokeMethod<bool>('write', {
+            'name': name,
+            'content': content,
+          }) ??
           false;
     } on PlatformException {
       return false;
@@ -59,10 +61,12 @@ class SakuChannel {
       final raw = await apps.invokeMethod<List<dynamic>>('list');
       return (raw ?? [])
           .map((e) => (e as Map).cast<String, Object>())
-          .map((m) => <String, String>{
-                'package': m['package']?.toString() ?? '',
-                'label': m['label']?.toString() ?? '',
-              })
+          .map(
+            (m) => <String, String>{
+              'package': m['package']?.toString() ?? '',
+              'label': m['label']?.toString() ?? '',
+            },
+          )
           .toList();
     } on PlatformException {
       return <Map<String, String>>[];
@@ -81,6 +85,20 @@ class SakuChannel {
       _request('openNotifSettings');
 
   static Future<bool> sendTestNotification() => _request('testNotif');
+
+  static Future<bool> listenerConnected() => _request('listenerConnected');
+  static Future<bool> statusEnabled() => _request('statusEnabled');
+  static Future<bool> receiptsEnabled() => _request('receiptsEnabled');
+  static Future<bool> setReceiptsEnabled(bool enabled) =>
+      _request('setReceiptsEnabled', {'enabled': enabled});
+  static Future<bool> setStatusEnabled(bool enabled) =>
+      _request('setStatusEnabled', {'enabled': enabled});
+  static Future<bool> batteryUnrestricted() => _request('batteryUnrestricted');
+  static Future<bool> openBatterySettings() => _request('openBatterySettings');
+  static Future<bool> pinWidget() => _request('pinWidget');
+  static Future<void> syncNotifications() => apps.invokeMethod<void>('sync');
+  static Future<void> acknowledge(String receipt) =>
+      apps.invokeMethod<void>('ack', receipt);
 
   static Future<bool> _request(String method, [Object? arguments]) async {
     try {

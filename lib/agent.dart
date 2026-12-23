@@ -18,7 +18,9 @@ class AgentDashboardUpdated extends AgentResult {
 
 class AgentInfo extends AgentResult {
   final String message;
-  AgentInfo(this.message);
+  final bool isReport;
+  AgentInfo(this.message) : isReport = false;
+  AgentInfo.report(this.message) : isReport = true;
 }
 
 class AgentQuestion extends AgentResult {
@@ -290,7 +292,14 @@ class MoneyAgent {
     final asksForData =
         (_spending.hasMatch(query) &&
             (_ranking.hasMatch(query) || _totals.hasMatch(query))) ||
-        RegExp(r'^(?:total|rekap|ringkasan|laporan)\b').hasMatch(query);
+        RegExp(
+          r'\b(?:rekap(?:kan)?|ringkas(?:an|kan)|laporan(?:ku|nya)?)\b',
+        ).hasMatch(query) ||
+        RegExp(r'^total\b').hasMatch(query) ||
+        (_spending.hasMatch(query) &&
+            RegExp(
+              r'\b(?:analisis|analisa|rincian|rangkum|sekarang)\b',
+            ).hasMatch(query));
     if (asksForData &&
         !reAddCard.hasMatch(query) &&
         !reDelCard.hasMatch(query) &&
@@ -838,7 +847,7 @@ class MoneyAgent {
         )
         .toList();
     if (list.isEmpty)
-      return AgentInfo('Belum ada pengeluaran di periode $label.');
+      return AgentInfo.report('Belum ada pengeluaran di periode $label.');
     final total = list.fold(0, (sum, e) => sum + e.amount);
     final catTotals = <String, int>{};
     for (final e in list) {
@@ -852,7 +861,7 @@ class MoneyAgent {
           .takeWhile((entry) => entry.value == highest)
           .map((entry) => entry.key)
           .toList();
-      return AgentInfo(
+      return AgentInfo.report(
         'Kategori terbesar · $label\n${names.join(', ')}: ${formatRupiah(highest)}${names.length > 1 ? ' per kategori' : ''}',
       );
     }
@@ -860,7 +869,7 @@ class MoneyAgent {
         .take(3)
         .map((e) => '• ${e.key}: ${formatRupiah(e.value)}')
         .join('\n');
-    return AgentInfo(
+    return AgentInfo.report(
       'Total $label: ${formatRupiah(total)} dari ${list.length} transaksi.\nKategori terbesar:\n$top',
     );
   }

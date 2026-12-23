@@ -2,8 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app.dart';
+import 'inbox.dart';
+import 'saku_channel.dart';
+import 'tabs.dart';
 import 'store.dart';
 import 'theme.dart';
+
+@pragma('vm:entry-point')
+Future<void> processInbox() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final repo = SakuRepo(SakuStore());
+  while (true) {
+    final batch = await SakuChannel.apps.invokeMapMethod<String, dynamic>(
+      'pull',
+    );
+    if (batch == null) return;
+    final apps = List<String>.from(batch['apps']);
+    for (final event in batch['events'] as List) {
+      await recordNotification(
+        event,
+        repo,
+        apps,
+        batch['auto'],
+        true,
+        await repo.expenses(),
+        await repo.pending(),
+      );
+    }
+    await SakuChannel.updateWidget(
+      todayTotal(await repo.expenses(), DateTime.now()),
+    );
+  }
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

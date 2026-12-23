@@ -8,7 +8,14 @@ enum Mood { idle, happy, listening, thinking, surprised }
 class Mascot extends StatefulWidget {
   final Mood mood;
   final double size;
-  const Mascot({super.key, this.mood = Mood.idle, this.size = 48});
+  // A new value greets once; ordinary rebuilds leave the animation alone.
+  final int? greeting;
+  const Mascot({
+    super.key,
+    this.mood = Mood.idle,
+    this.size = 48,
+    this.greeting,
+  });
 
   @override
   State<Mascot> createState() => _MascotState();
@@ -30,6 +37,7 @@ class _MascotState extends State<Mascot>
   bool reduced = false;
   bool visible = false;
   bool foreground = true;
+  int? greeted;
 
   bool get active => foreground && visible && widget.size >= 48;
 
@@ -59,9 +67,11 @@ class _MascotState extends State<Mascot>
   @override
   void didUpdateWidget(Mascot oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.mood != oldWidget.mood || widget.size != oldWidget.size) {
+    if (widget.mood != oldWidget.mood ||
+        widget.size != oldWidget.size ||
+        widget.greeting != oldWidget.greeting) {
       resetMotion();
-      if (active && !reduced && widget.mood != oldWidget.mood) {
+      if (active && !reduced && !playing && widget.mood != oldWidget.mood) {
         play();
       }
     }
@@ -72,7 +82,12 @@ class _MascotState extends State<Mascot>
     tilt = Offset.zero;
     playing = false;
     motion.reset();
-    scheduleIdle();
+    if (active && widget.greeting != null && widget.greeting != greeted) {
+      greeted = widget.greeting;
+      if (!reduced) play(greeting: true);
+    } else {
+      scheduleIdle();
+    }
   }
 
   void scheduleIdle() {
@@ -158,6 +173,7 @@ class _MascotState extends State<Mascot>
               final excited = playing || mood == Mood.happy;
               final pressed = pointer != null;
               final happy = playing && (reduced || wave > .1);
+              final talking = playing && !reduced && widget.greeting != null;
               final lean = tilt * (1 - t) * (1 - t);
               final lift = switch (excited ? Mood.happy : mood) {
                 Mood.happy => 24 * swing.abs(),
@@ -196,7 +212,7 @@ class _MascotState extends State<Mascot>
                       Transform.translate(
                         offset: lean * 11 + gaze,
                         child: Transform.scale(
-                          scaleY: happy || t > .38 && t < .51
+                          scaleY: (happy && !talking) || t > .38 && t < .51
                               ? .27
                               : pressed
                               ? .65
@@ -207,7 +223,11 @@ class _MascotState extends State<Mascot>
                       ),
                       Positioned.fill(
                         child: CustomPaint(
-                          painter: _Expression(widget.mood, happy),
+                          painter: _Expression(
+                            mood,
+                            happy,
+                            talking ? math.sin(6 * math.pi * t).abs() : 0,
+                          ),
                         ),
                       ),
                     ],
@@ -241,7 +261,8 @@ class _MascotState extends State<Mascot>
 class _Expression extends CustomPainter {
   final Mood mood;
   final bool happy;
-  const _Expression(this.mood, this.happy);
+  final double syllable;
+  const _Expression(this.mood, this.happy, this.syllable);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -249,7 +270,16 @@ class _Expression extends CustomPainter {
       ..color = const Color(0xff461b16)
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 7;
-    if (!happy && (mood == Mood.listening || mood == Mood.surprised)) {
+    if (happy && syllable > 0) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(132, 184),
+          width: 26 - 8 * syllable,
+          height: 10 + 18 * syllable,
+        ),
+        pen,
+      );
+    } else if (!happy && (mood == Mood.listening || mood == Mood.surprised)) {
       canvas.drawOval(const Rect.fromLTWH(123, 171, 18, 24), pen);
     } else {
       final smile = happy || mood == Mood.happy;
@@ -271,5 +301,6 @@ class _Expression extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Expression old) => old.mood != mood || old.happy != happy;
+  bool shouldRepaint(_Expression old) =>
+      old.mood != mood || old.happy != happy || old.syllable != syllable;
 }

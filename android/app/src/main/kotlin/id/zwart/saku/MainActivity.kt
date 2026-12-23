@@ -14,9 +14,9 @@ import android.util.AtomicFile
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.security.MessageDigest
-import android.net.Uri
+
 import android.os.Build
-import android.provider.DocumentsContract
+
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -32,8 +32,29 @@ class MainActivity : FlutterActivity() {
 
     private val nativePrefs by lazy { getSharedPreferences("saku_native", Context.MODE_PRIVATE) }
     private val notifications by lazy { getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
+    private val files by lazy { SakuFiles(this) }
     private var pendingPick: MethodChannel.Result? = null
-    private var pendingTest: MethodChannel.Result? = null
+    private var pendingPermission: MethodChannel.Result? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openShortcut()
+    }
+
+    private fun openShortcut() {
+        if (SakuNotifBridge.shortcut(intent.action)) intent.action = null
+    }
+
+    private fun syncNotifications() {
+        val granted = notifAccessGranted()
+        SakuNotifBridge.sync(this, if (granted) getWhitelist() else emptySet(), true)
+        if (granted && !SakuNotificationListener.connected) {
+            android.service.notification.NotificationListenerService.requestRebind(
+                ComponentName(this, SakuNotificationListener::class.java))
+        }
+        SakuStatus.refresh(this)
+    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -46,8 +67,11 @@ class MainActivity : FlutterActivity() {
                         uri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
-                    ok = ensureDefaultFiles(uri)
-                    if (ok) nativePrefs.edit().putString(KEY_TREE, uri.toString()).apply()
+                    ok = files.ensureDefaultFiles(uri)
+                    if (ok) {
+                        nativePrefs.edit().putString(KEY_TREE, uri.toString()).apply()
+                        SakuStatus.refresh(this)
+                    }
                 } catch (t: Throwable) {
                     ok = false
                 }
@@ -58,6 +82,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        SakuNotifBridge.attach()
         super.configureFlutterEngine(flutterEngine)
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -74,7 +99,7 @@ class MainActivity : FlutterActivity() {
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)
                     result.success(bytes.toByteArray())
                 } else {
-                    val tree = treeUri() ?: throw IOException("Pilih folder data")
+                    val tree = files.treeUri() ?: throw IOException("Pilih folder data")
                     val key = MessageDigest.getInstance("SHA-256").digest(tree.toString().toByteArray())
                         .joinToString("") { "%02x".format(it) }
                     if (call.method == "folder") {
@@ -126,17 +151,7 @@ class MainActivity : FlutterActivity() {
                         pendingPick = null
                     }
                 }
-                "name" -> result.success(treeUri()?.let { DocumentsContract.getTreeDocumentId(it) })
-                "ready" -> result.success(folderReady())
-                "ensure" -> result.success(ensureDefaultFiles())
-                "read" -> result.success(readFile(call.argument<String>("name") ?: ""))
-                "write" -> result.success(
-                    writeFile(
-                        call.argument<String>("name") ?: "",
-                        call.argument<String>("content") ?: ""
-                    )
-                )
-                else -> result.notImplemented()
+                else -> files.handle(call, result)
             }
         }
 
@@ -159,49 +174,67 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
-                "testNotif" -> {
+                "listenerConnected" -> result.success(SakuNotificationListener.connected)
+                "pinWidget" -> result.success(SakuStatus.pinWidget(this))
+                "statusEnabled" -> result.success(SakuStatus.enabled(this))
+                "batteryUnrestricted" -> result.success(
+                    (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName))
+                "openBatterySettings" -> try {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    result.success(true)
+                } catch (_: ActivityNotFoundException) {
+                    result.success(false)
+                }
+                "lipatVoice" -> {
+                    LipatVoice.play(this)
+                    result.success(null)
+                }
+                "receiptsEnabled" -> result.success(SakuStatus.receiptsEnabled(this))
+                "testNotif", "setStatusEnabled", "setReceiptsEnabled" -> {
+                    val request = when (call.method) {
+                        "testNotif" -> REQUEST_TEST
+                        "setReceiptsEnabled" -> REQUEST_RECEIPTS
+                        else -> REQUEST_STATUS
+                    }
                     when {
-                        pendingTest != null || !notifAccessGranted() -> result.success(false)
+                        pendingPermission != null || (request == REQUEST_TEST && !notifAccessGranted()) -> result.success(false)
+                        request != REQUEST_TEST && call.argument<Boolean>("enabled") != true -> result.success(
+                            if (request == REQUEST_RECEIPTS) SakuStatus.setReceiptsEnabled(this, false)
+                            else SakuStatus.setEnabled(this, false))
                         Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
                             this, android.Manifest.permission.POST_NOTIFICATIONS
                         ) != PackageManager.PERMISSION_GRANTED -> {
-                            pendingTest = result
-                            ActivityCompat.requestPermissions(
-                                this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_TEST
-                            )
+                            pendingPermission = result
+                            ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), request)
                         }
-                        else -> result.success(sendTestNotification())
+                        else -> result.success(enable(request))
                     }
+                }
+                "ack", "receipt" -> SakuNotifBridge.complete(this, call, result)
+                "sync" -> {
+                    syncNotifications()
+                    result.success(null)
                 }
                 "getWhitelist" -> result.success(getWhitelist().toList())
                 "setWhitelist" -> {
                     val packages = call.argument<List<String>>("packages") ?: emptyList()
                     val allowed = packages.toSet() - packageName
                     nativePrefs.edit().putStringSet(KEY_WHITELIST, allowed).apply()
-                    SakuNotifBridge.keepOnly(allowed)
+                    SakuNotifBridge.sync(this, allowed, false)
+                    SakuStatus.refresh(this)
                     result.success(true)
                 }
                 else -> result.notImplemented()
             }
         }
 
-        MethodChannel(messenger, CHANNEL_WIDGET).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "update" -> {
-                    val total = call.argument<Number>("totalToday")?.toLong() ?: 0L
-                    nativePrefs.edit().putLong(KEY_WIDGET_TOTAL, total)
-                        .putString("widget_day", java.time.LocalDate.now().toString()).apply()
-                    SakuWidgetProvider.updateAll(this)
-                    result.success(null)
-                }
-                else -> result.notImplemented()
-            }
-        }
+        files.registerWidget(messenger)
 
         EventChannel(messenger, CHANNEL_NOTIFS).setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(args: Any?, events: EventChannel.EventSink?) {
-                SakuNotifBridge.keepOnly(if (notifAccessGranted()) getWhitelist() else emptySet())
                 SakuNotifBridge.listen(events)
+                syncNotifications()
+                openShortcut()
             }
 
             override fun onCancel(args: Any?) {
@@ -211,98 +244,14 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        SakuNotifBridge.listen(null)
+        SakuNotifBridge.detach(applicationContext)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
-    // ---------- folder SAF ----------
-
-    private fun treeUri(): Uri? = nativePrefs.getString(KEY_TREE, null)?.let { Uri.parse(it) }
-
-    private fun rootDoc(tree: Uri): Uri? = try {
-        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-    } catch (t: Throwable) {
-        null
-    }
-
-    private fun childFiles(root: Uri): List<Pair<String, Uri>> {
-        val out = ArrayList<Pair<String, Uri>>()
-        val rootId = try {
-            DocumentsContract.getDocumentId(root)
-        } catch (t: Throwable) {
-            return out
-        }
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(root, rootId)
-        val projection = arrayOf(
-            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_MIME_TYPE
-        )
-        return try {
-            contentResolver.query(children, projection, null, null, null)?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getString(0) ?: continue
-                    val name = c.getString(1) ?: continue
-                    val mime = c.getString(2)
-                    if (mime != DocumentsContract.Document.MIME_TYPE_DIR) {
-                        out.add(name to DocumentsContract.buildDocumentUriUsingTree(root, id))
-                    }
-                }
-            }
-            out
-        } catch (t: Throwable) {
-            out
-        }
-    }
-
-    private fun folderReady(): Boolean {
-        val tree = treeUri() ?: return false
-        val root = rootDoc(tree) ?: return false
-        return try {
-            contentResolver.query(
-                root,
-                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
-                null, null, null
-            )?.use { it.moveToFirst() } ?: false
-        } catch (t: Throwable) {
-            false
-        }
-    }
-
-    private fun writeFile(name: String, content: String, tree: Uri? = treeUri()): Boolean {
-        val root = tree?.let { rootDoc(it) } ?: return false
-        val existing = childFiles(root).firstOrNull { it.first == name }?.second
-        return try {
-            val mime = if (name.endsWith(".csv")) "text/csv" else "application/json"
-            val fileUri = existing
-                ?: DocumentsContract.createDocument(contentResolver, root, mime, name)
-                ?: return false
-            contentResolver.openOutputStream(fileUri, "wt")?.use {
-                it.write(content.toByteArray(Charsets.UTF_8))
-                true
-            } ?: false
-        } catch (t: Throwable) {
-            false
-        }
-    }
-
-    private fun readFile(name: String): String? {
-        val tree = treeUri() ?: return null
-        val root = rootDoc(tree) ?: return null
-        val fileUri = childFiles(root).firstOrNull { it.first == name }?.second ?: return null
-        return try {
-            contentResolver.openInputStream(fileUri)?.bufferedReader()?.use { it.readText() }
-        } catch (t: Throwable) {
-            null
-        }
-    }
-
-    private fun ensureDefaultFiles(tree: Uri? = treeUri()): Boolean {
-        val root = tree?.let { rootDoc(it) } ?: return false
-        val files = childFiles(root)
-        return listOf("expenses.json", "pending.json", "dashboard.json").all { name ->
-            files.any { it.first == name } || writeFile(name, "[]", tree)
-        }
+    private fun enable(request: Int): Boolean = when (request) {
+        REQUEST_TEST -> sendTestNotification()
+        REQUEST_RECEIPTS -> SakuStatus.setReceiptsEnabled(this, true)
+        else -> SakuStatus.setEnabled(this, true)
     }
 
     // ---------- apps ----------
@@ -346,11 +295,11 @@ class MainActivity : FlutterActivity() {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != REQUEST_TEST) return
-        pendingTest?.success(
-            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && sendTestNotification()
-        )
-        pendingTest = null
+        if (requestCode != REQUEST_TEST && requestCode != REQUEST_STATUS && requestCode != REQUEST_RECEIPTS) return
+        val result = pendingPermission ?: return
+        pendingPermission = null
+        result.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
+            enable(requestCode))
     }
 
     private fun sendTestNotification(): Boolean {
@@ -388,6 +337,8 @@ class MainActivity : FlutterActivity() {
         const val KEY_WIDGET_TOTAL = "widget_total_today"
         const val REQUEST_PICK_FOLDER = 4243
         const val REQUEST_TEST = 4242
+        const val REQUEST_STATUS = 4244
+        const val REQUEST_RECEIPTS = 4245
         const val TEST_ID = 1901
     }
 }

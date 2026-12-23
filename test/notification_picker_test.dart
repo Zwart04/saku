@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:saku/ai_model.dart';
 import 'package:saku/onboarding.dart';
 import 'package:saku/saku_channel.dart';
 import 'package:saku/store.dart';
+import 'package:saku/tabs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -24,11 +26,15 @@ void main() {
   late List<String> saved;
   late List<String> icons;
   late List<String> unexpected;
+  late List<String> actions;
+  late bool access, connected, unrestricted, status, allowPosting;
 
   setUp(() {
     saved = [];
     icons = [];
     unexpected = [];
+    actions = [];
+    access = connected = unrestricted = status = allowPosting = false;
     SharedPreferences.setMockInitialValues({});
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -37,7 +43,26 @@ void main() {
         case 'getWhitelist':
           return saved;
         case 'notifAccess':
-          return false;
+          return access;
+        case 'listenerConnected':
+          return connected;
+        case 'batteryUnrestricted':
+          return unrestricted;
+        case 'receiptsEnabled':
+          return allowPosting;
+        case 'statusEnabled':
+          return status;
+        case 'setStatusEnabled':
+          final enabled = call.arguments['enabled'] as bool;
+          actions.add('status:$enabled');
+          if (enabled && !allowPosting) return false;
+          status = enabled;
+          return true;
+        case 'openNotifSettings':
+        case 'openBatterySettings':
+        case 'pinWidget':
+          actions.add(call.method);
+          return call.method != 'pinWidget';
         case 'list':
           return apps;
         default:
@@ -73,6 +98,7 @@ void main() {
   Future<void> tap(WidgetTester tester, String text) async {
     final target = find.text(text);
     await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
@@ -90,6 +116,11 @@ void main() {
       expect(unexpected, isEmpty);
       expect(icons, isEmpty);
       await tap(tester, 'Mulai dengan 3 aplikasi');
+      expect(result, isNull);
+      expect(find.textContaining('Belum diizinkan'), findsOneWidget);
+      await tap(tester, 'Lanjutkan ke Saku');
+      expect(actions, isEmpty);
+      expect(unexpected, isEmpty);
       expect(result, unorderedEquals(detected));
     },
   );
@@ -105,6 +136,8 @@ void main() {
     await tap(tester, 'Pilih aplikasi');
     await tap(tester, 'Matikan pembacaan');
     await tap(tester, 'Jelajahi tanpa folder');
+    expect(find.textContaining('Pilih aplikasi untuk mulai'), findsOneWidget);
+    await tap(tester, 'Lanjutkan ke Saku');
     expect(result, isEmpty);
     expect(unexpected, isEmpty);
   });
@@ -121,12 +154,98 @@ void main() {
       await tap(tester, 'com.bca');
       await tap(tester, 'Simpan pilihan (3)');
       await tap(tester, 'Jelajahi tanpa folder');
+      await tap(tester, 'Lanjutkan ke Saku');
       expect(
         result,
         unorderedEquals(['other.app', 'com.gojek.gopay', 'id.dana']),
       );
     },
   );
+
+  testWidgets('declining listener and posting still allows setup', (
+    tester,
+  ) async {
+    saved = ['other.app'];
+    List<String>? result;
+    await showSetup(tester, (selection) => result = selection);
+    await tap(tester, 'Jelajahi tanpa folder');
+    await tap(tester, 'Pembaca notifikasi');
+    expect(actions, isEmpty);
+    await tap(tester, 'Nanti saja');
+    expect(actions, isEmpty);
+    await tap(tester, 'Pembaca notifikasi');
+    await tap(tester, 'Buka setelan');
+    await tap(tester, 'Tampilkan notifikasi tetap');
+    expect(find.textContaining('Izinkan notifikasi Saku'), findsOneWidget);
+    expect(
+      tester.widgetList<Switch>(find.byType(Switch)).every((s) => !s.value),
+      isTrue,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Lanjutkan ke Saku');
+    expect(actions, ['openNotifSettings', 'status:true']);
+    expect(result, saved);
+  });
+
+  testWidgets('settings distinguishes access, connection and missing setup', (
+    tester,
+  ) async {
+    access = status = allowPosting = true;
+    final model = AiModel();
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SettingsTab(
+            model: model,
+            ready: false,
+            autoAdd: false,
+            allApps: false,
+            notifOk: true,
+            selected: 0,
+            onAutoAdd: (_) {},
+            onGuide: () => actions.add('guide'),
+            onApps: () => actions.add('apps'),
+            onFolder: () => actions.add('folder'),
+            onTest: () {},
+            onReload: () {},
+            onExport: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('belum terhubung'), findsOneWidget);
+    expect(find.textContaining('Pilih folder untuk menyimpan'), findsOneWidget);
+    expect(find.textContaining('Pilih aplikasi untuk mulai'), findsOneWidget);
+    await tap(tester, 'Pembaca notifikasi');
+    await tap(tester, 'Pilih folder');
+    await tap(tester, 'Aplikasi pilihan');
+    await tap(tester, 'Aktivitas latar belakang');
+    connected = unrestricted = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Akses diizinkan · terhubung'), findsOneWidget);
+    expect(find.text('Baterai tidak dibatasi.'), findsOneWidget);
+    await tap(tester, 'Tampilkan notifikasi tetap');
+    expect(status, isFalse);
+    await tap(tester, 'Tampilkan notifikasi tetap');
+    expect(status, isTrue);
+    await tap(tester, 'Tambahkan widget');
+    expect(find.textContaining('Tekan lama layar utama'), findsOneWidget);
+    expect(actions, [
+      'guide',
+      'folder',
+      'apps',
+      'openBatterySettings',
+      'status:false',
+      'status:true',
+      'pinWidget',
+    ]);
+    expect(unexpected, isEmpty);
+  });
 
   testWidgets('search binds icon to package and falls back when unavailable', (
     tester,
