@@ -47,11 +47,15 @@ class VoiceHelper {
     await _stt.listen(
       onResult: (r) {
         final words = r.recognizedWords;
-        if (words.isNotEmpty) {
+        if (r.finalResult && words.isNotEmpty && !_results.isClosed) {
           _results.add(words);
         }
       },
-      localeId: _localeId ?? 'id-ID',
+      listenOptions: stt.SpeechListenOptions(
+        localeId: _localeId ?? 'id-ID',
+        onDevice: true,
+        partialResults: false,
+      ),
     );
   }
 

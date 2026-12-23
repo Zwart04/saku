@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'models.dart';
 import 'theme.dart';
 
-/// Kartu grafik dengan baris tanggal & pie mini — CustomPainter sederhana.
 class DailyBucket {
   final String date;
   final int total;
@@ -56,110 +55,134 @@ class _ChartBarsLine extends StatelessWidget {
     if (buckets.isEmpty) {
       return emptyChart();
     }
-    final view = buckets.length > 14 ? buckets.sublist(buckets.length - 14) : buckets;
-    final maxV = view.map((b) => b.total).fold(1, (a, b) => a > b ? a : b);
+    final view =
+        buckets.length > 14 ? buckets.sublist(buckets.length - 14) : buckets;
+    final peak = view.reduce((a, b) => a.total >= b.total ? a : b);
+    String date(DailyBucket day) => day.date.split('-').reversed.join('/');
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFFF4F0E9),
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-          ),
-          height: 150,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _BarsLinePainter(
-              dailyBuckets: view,
-              maxValue: maxV,
-              drawLine: kind == ChartKind.line,
+        Text(
+          'Tertinggi · ${date(peak)}',
+          style: const TextStyle(fontSize: 12, color: C.inkSoft),
+        ),
+        Text(
+          formatRupiah(peak.total),
+          style: const TextStyle(
+              color: C.ink, fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        Semantics(
+          image: true,
+          label: view
+              .map((b) => '${date(b)}: ${formatRupiah(b.total)}')
+              .join(', '),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: C.panel,
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+            ),
+            height: 144,
+            padding: const EdgeInsets.all(14),
+            child: CustomPaint(
+              painter: _BarsLinePainter(
+                  view, math.max(1, peak.total), kind == ChartKind.line),
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          view.map((b) => b.date.substring(5)).join(' • '),
-          style: const TextStyle(fontSize: 9, color: C.inkSoft),
-          overflow: TextOverflow.clip,
-          maxLines: 1,
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: view.length == 1
+              ? WrapAlignment.center
+              : WrapAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            for (final day in [view.first, if (view.length > 1) view.last])
+              Text(date(day),
+                  style: const TextStyle(fontSize: 12, color: C.inkSoft)),
+          ],
         ),
       ],
     );
   }
 
-  Widget emptyChart() {
-    return Container(
-      height: 110,
-      alignment: Alignment.center,
-      child: const Padding(
-        padding: EdgeInsets.all(12),
-        child: Text('Belum ada data di rentang ini', style: TextStyle(fontSize: 12, color: C.ink)),
-      ),
-    );
-  }
+  Widget emptyChart() => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: Text('Belum ada data di rentang ini')),
+      );
 }
 
 class _BarsLinePainter extends CustomPainter {
-  final List<DailyBucket> dailyBuckets_;
+  final List<DailyBucket> days;
   final int maxValue;
   final bool drawLine;
 
-  _BarsLinePainter({
-    required List<DailyBucket> dailyBuckets,
-    required this.maxValue,
-    required this.drawLine,
-  }) : dailyBuckets_ = dailyBuckets;
+  _BarsLinePainter(this.days, this.maxValue, this.drawLine);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final n = dailyBuckets_.length;
-    if (n == 0) return;
-    final slot = size.width / n;
-    if (!drawLine) {
-      final barW = slot * 0.52;
-      for (var i = 0; i < n; i++) {
-        final item = dailyBuckets_[i];
-        final h = (item.total / maxValue) * (size.height * 0.86);
-        final x = i * slot + (slot - barW) / 2;
-        final y = size.height - h - 12;
-        final rrect = RRect.fromRectAndRadius(
-          Rect.fromLTRB(x, y, x + barW, size.height - 12),
-          Radius.circular(barW / 2.2),
+    final slot = size.width / days.length;
+    final width = math.min(32.0, slot * 0.6);
+    final paint = Paint()..color = C.line;
+    for (var i = 0; i <= 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+    final points = <Offset>[];
+    for (var i = 0; i < days.length; i++) {
+      final day = days[i];
+      final y = size.height * (1 - day.total / maxValue);
+      if (drawLine) {
+        final x = days.length == 1
+            ? size.width / 2
+            : size.width * i / (days.length - 1);
+        points.add(Offset(x, y));
+      } else {
+        final x = (i + 0.5) * slot;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(x - width / 2, y, x + width / 2, size.height),
+            const Radius.circular(6),
+          ),
+          paint..color = day.total == maxValue ? C.ink : C.inkSoft,
         );
-        canvas.drawRRect(rrect, Paint()..color = C.warm);
       }
-    } else {
-      final path = Path();
-      final paint = Paint()
-        ..color = C.mintDeep
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round;
-      final step = n == 1 ? 0.0 : size.width / (n - 1);
-      for (var i = 0; i < n; i++) {
-        final item = dailyBuckets_[i];
-        final x = i * step;
-        final y = size.height - (item.total / maxValue) * (size.height * 0.82) - 10;
-        if (i == 0) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
-      }
-      canvas.drawPath(path, paint);
-      for (var i = 0; i < n; i++) {
-        final item = dailyBuckets_[i];
-        final x = i * step;
-        final y = size.height - (item.total / maxValue) * (size.height * 0.82) - 10;
-        canvas.drawCircle(Offset(x, y), 5, Paint()..color = C.mint);
-        canvas.drawCircle(Offset(x, y), 2.4, Paint()..color = C.mintDeep);
-      }
+    }
+    if (!drawLine) return;
+    final line = Path()..addPolygon(points, false);
+    if (points.length > 1) {
+      final area = Path.from(line)
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+      canvas.drawPath(
+          area,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x30000000), Color(0x00000000)],
+            ).createShader(Offset.zero & size));
+      canvas.drawPath(
+          line,
+          paint
+            ..color = C.inkSoft
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeJoin = StrokeJoin.round);
+    }
+    paint.style = PaintingStyle.fill;
+    for (final point in points) {
+      canvas.drawCircle(point, 4.5, paint..color = C.ink);
+      canvas.drawCircle(
+          point, 2.5, paint..color = point.dy == 0 ? C.ink : C.card);
     }
   }
 
   @override
-  bool shouldRepaint(_BarsLinePainter oldDelegate) => false;
-} // end of _BarsLinePainter
+  bool shouldRepaint(_BarsLinePainter oldDelegate) =>
+      days != oldDelegate.days || drawLine != oldDelegate.drawLine;
+}
 
 class _ChartPie extends StatelessWidget {
   final List<Expense> expenses;
@@ -169,47 +192,62 @@ class _ChartPie extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final totals = categoryTotals(expenses);
-    if (totals.isEmpty) {
-      return Container(
-        height: 110,
-        alignment: Alignment.center,
-        child: const Text('Belum ada data kategori', style: TextStyle(fontSize: 12, color: C.inkSoft)),
+    final total = totals.values.fold<int>(0, (sum, amount) => sum + amount);
+    if (total == 0) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: Text('Belum ada data kategori')),
       );
     }
-    final entries = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final total = entries.map((e) => e.value).fold(1, (a, b) => a + b);
+    final entries = totals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final share = (entries.first.value * 100 / total).round();
     return Column(
       children: [
-        SizedBox(
-          height: 150,
-          width: double.infinity,
-          child: CustomPaint(painter: _PiePainter(entries: entries, total: total)),
+        SizedBox.square(
+          dimension: 144,
+          child: CustomPaint(
+            painter: _PiePainter(entries: entries, total: total),
+            child: FractionallySizedBox(
+              widthFactor: 0.56,
+              heightFactor: 0.4,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$share%',
+                  semanticsLabel: '${entries.first.key}, $share persen',
+                  style: const TextStyle(
+                      color: C.ink, fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height: 8),
-        Column(children: _legendRows(entries)),
+        const SizedBox(height: 12),
+        for (var i = 0; i < entries.length; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                CategoryBadge(entries[i].key),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    children: [
+                      Text(entries[i].key,
+                          style: const TextStyle(color: C.inkSoft)),
+                      Text(formatRupiah(entries[i].value),
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
-  }
-
-  List<Widget> _legendRows(List<MapEntry<String, int>> entries) {
-    final out = <Widget>[];
-    final top = entries.take(6).toList();
-    for (var i = 0; i < top.length; i++) {
-      final color = C.palette[i % C.palette.length];
-      out.add(Row(
-        children: [
-          Container(
-            width: 12,
-            height: 12,
-            margin: const EdgeInsets.only(right: 6),
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-          ),
-          Expanded(child: Text(top[i].key, style: const TextStyle(fontSize: 12))),
-          Text(formatRupiah(top[i].value), style: const TextStyle(fontSize: 12, color: C.inkSoft)),
-        ],
-      ));
-    }
-    return out;
   }
 }
 
@@ -221,25 +259,22 @@ class _PiePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final radius = math.min(size.width, size.height) / 2.4;
-    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide * 0.41;
+    final rect =
+        Rect.fromCircle(center: size.center(Offset.zero), radius: radius);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.shortestSide * 0.16;
     var start = -math.pi / 2;
     for (var i = 0; i < entries.length; i++) {
-      final e = entries[i];
-      final sweep = 2 * math.pi * (e.value / total);
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        start,
-        sweep,
-        true,
-        Paint()..color = C.palette[i % C.palette.length],
-      );
+      final sweep = 2 * math.pi * entries[i].value / total;
+      final gap = entries.length == 1 ? 0.0 : math.min(0.04, sweep / 4);
+      paint.color = C.category(entries[i].key).$1;
+      canvas.drawArc(rect, start + gap / 2, sweep - gap, false, paint);
       start += sweep;
     }
-    canvas.drawCircle(center, radius * 0.45, Paint()..color = C.card);
   }
 
   @override
-  bool shouldRepaint(_PiePainter oldDelegate) => false;
+  bool shouldRepaint(_PiePainter oldDelegate) => entries != oldDelegate.entries;
 }
-

@@ -1,19 +1,90 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:saku/agent.dart';
 import 'package:saku/models.dart';
+import 'package:saku/review.dart';
+import 'package:saku/tabs.dart';
+import 'package:saku/theme.dart';
 
 void main() {
-  test('smoke: model & agent dasar', () {
-    final e = Expense.create(
-      amount: 15000,
-      category: 'Makanan',
-      merchant: 'Warung',
-      note: '',
-      source: 'manual',
-    );
-    expect(e.amount, 15000);
-    expect(formatRupiah(15000), 'Rp15.000');
-    expect(MoneyAgent.parseAmountOf('kopi 12k'), 12000);
+  testWidgets('laporan bulan ini tidak membawa pengeluaran bulan lalu',
+      (tester) async {
+    final now = DateTime.now();
+    Expense expense(int day) => Expense.create(
+        amount: 11000,
+        category: 'Makanan',
+        merchant: 'Kedai',
+        note: '',
+        source: 'manual',
+        timestamp: DateTime(now.year, now.month, day).millisecondsSinceEpoch);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: DashboardCardView(
+      card: getDefaultDashboard().first,
+      expenses: [expense(0), expense(1), expense(now.day + 1)],
+    ))));
+    expect(find.text('Rp11.000'), findsOneWidget);
+  });
+  testWidgets('chat shows current totals and sends once from compact screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(340, 690);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final sent = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        theme: sakuTheme(),
+        home: Scaffold(
+            body: AgentTab(
+          chats: const [],
+          expenses: [
+            Expense.create(
+                amount: 15000,
+                category: 'Makanan',
+                merchant: 'Warung',
+                note: '',
+                source: 'manual')
+          ],
+          ready: true,
+          onSend: sent.add,
+          onQuickAdd: () {},
+          onSettings: () {},
+          onSummary: () {},
+          onScan: () {},
+        ))));
+    expect(find.text('Rp15.000'), findsOneWidget);
+    await tester.tap(find.text('Rekap minggu ini'));
+    await tester.enterText(find.byType(TextField), ' kopi 12k ');
+    await tester.tap(find.byTooltip('Kirim'));
+    await tester.tap(find.byTooltip('Kirim'));
+    expect(sent, ['Rekap minggu ini', 'kopi 12k']);
+  });
+
+  testWidgets('draft is not recorded before explicit confirmation',
+      (tester) async {
+    final p = PendingExpense.create(
+        amount: 25000,
+        merchant: 'Kedai Kopi',
+        category: 'Makanan',
+        rawText: 'QRIS',
+        source: 'notification');
+    var accepted = 0;
+    await tester.pumpWidget(MaterialApp(
+        theme: sakuTheme(),
+        home: Scaffold(
+            body: ConfirmTab(
+                pendings: [p],
+                notifOk: true,
+                status: '',
+                onAccept: (_) => accepted++,
+                onReject: (_) {},
+                onEdit: (_) {},
+                onAcceptAll: () => accepted++,
+                onOpenSettings: () {}))));
+    await tester.tap(find.textContaining('Konfirmasi semua'));
+    await tester.pumpAndSettle();
+    expect(accepted, 0);
+    await tester.tap(find.text('Konfirmasi'));
+    await tester.pumpAndSettle();
+    expect(accepted, 1);
   });
 }

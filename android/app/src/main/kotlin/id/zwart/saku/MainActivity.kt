@@ -3,12 +3,13 @@ package id.zwart.saku
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
@@ -23,22 +24,23 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val nativePrefs by lazy { getSharedPreferences("saku_native", Context.MODE_PRIVATE) }
+    private val notifications by lazy { getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingTest: MethodChannel.Result? = null
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_PICK_FOLDER) {
             var ok = false
             val uri = data?.data
-            if (uri != null) {
+            if (resultCode == RESULT_OK && uri != null) {
                 try {
                     contentResolver.takePersistableUriPermission(
                         uri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
-                    nativePrefs.edit().putString(KEY_TREE, uri.toString()).apply()
-                    ensureDefaultFiles()
-                    ok = true
+                    ok = ensureDefaultFiles(uri)
+                    if (ok) nativePrefs.edit().putString(KEY_TREE, uri.toString()).apply()
                 } catch (t: Throwable) {
                     ok = false
                 }
@@ -65,10 +67,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "name" -> result.success(treeUri()?.let { DocumentsContract.getTreeDocumentId(it) })
                 "ready" -> result.success(folderReady())
-                "ensure" -> {
-                    ensureDefaultFiles()
-                    result.success(folderReady())
-                }
+                "ensure" -> result.success(ensureDefaultFiles())
                 "read" -> result.success(readFile(call.argument<String>("name") ?: ""))
                 "write" -> result.success(
                     writeFile(
@@ -92,18 +91,34 @@ class MainActivity : FlutterActivity() {
                 "list" -> result.success(listInstalledApps())
                 "notifAccess" -> result.success(notifAccessGranted())
                 "openNotifSettings" -> {
-                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    result.success(null)
+                    try {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        result.success(true)
+                    } catch (_: ActivityNotFoundException) {
+                        result.success(false)
+                    }
                 }
                 "testNotif" -> {
-                    val sent = sendTestNotification()
-                    result.success(sent)
+                    when {
+                        pendingTest != null || !notifAccessGranted() -> result.success(false)
+                        Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                            this, android.Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED -> {
+                            pendingTest = result
+                            ActivityCompat.requestPermissions(
+                                this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_TEST
+                            )
+                        }
+                        else -> result.success(sendTestNotification())
+                    }
                 }
                 "getWhitelist" -> result.success(getWhitelist().toList())
                 "setWhitelist" -> {
                     val packages = call.argument<List<String>>("packages") ?: emptyList()
-                    nativePrefs.edit().putStringSet(KEY_WHITELIST, packages.toSet()).apply()
-                    result.success(null)
+                    val allowed = packages.toSet() - packageName
+                    nativePrefs.edit().putStringSet(KEY_WHITELIST, allowed).apply()
+                    SakuNotifBridge.keepOnly(allowed)
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }
@@ -123,14 +138,19 @@ class MainActivity : FlutterActivity() {
 
         EventChannel(messenger, CHANNEL_NOTIFS).setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(args: Any?, events: EventChannel.EventSink?) {
-                SakuNotifBridge.sink = events
-                SakuNotifBridge.flushBuffered()
+                SakuNotifBridge.keepOnly(if (notifAccessGranted()) getWhitelist() else emptySet())
+                SakuNotifBridge.listen(events)
             }
 
             override fun onCancel(args: Any?) {
-                SakuNotifBridge.sink = null
+                SakuNotifBridge.listen(null)
             }
         })
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        SakuNotifBridge.listen(null)
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     // ---------- folder SAF ----------
@@ -181,7 +201,7 @@ class MainActivity : FlutterActivity() {
                 root,
                 arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
                 null, null, null
-            ) != null
+            )?.use { it.moveToFirst() } ?: false
         } catch (t: Throwable) {
             false
         }
@@ -193,14 +213,13 @@ class MainActivity : FlutterActivity() {
         return childFiles(root).any { it.first == name }
     }
 
-    private fun writeFile(name: String, content: String): Boolean {
-        val tree = treeUri() ?: return false
-        val root = rootDoc(tree) ?: return false
+    private fun writeFile(name: String, content: String, tree: Uri? = treeUri()): Boolean {
+        val root = tree?.let { rootDoc(it) } ?: return false
         val existing = childFiles(root).firstOrNull { it.first == name }?.second
-        val fileUri = existing
-            ?: DocumentsContract.createDocument(contentResolver, root, "application/json", name)
-            ?: return false
         return try {
+            val fileUri = existing
+                ?: DocumentsContract.createDocument(contentResolver, root, "application/json", name)
+                ?: return false
             contentResolver.openOutputStream(fileUri, "wt")?.use {
                 it.write(content.toByteArray(Charsets.UTF_8))
                 true
@@ -239,11 +258,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun ensureDefaultFiles() {
-        if (!folderReady()) return
-        if (!fileExists("expenses.json")) writeFile("expenses.json", "[]")
-        if (!fileExists("pending.json")) writeFile("pending.json", "[]")
-        if (!fileExists("dashboard.json")) writeFile("dashboard.json", "[]")
+    private fun ensureDefaultFiles(tree: Uri? = treeUri()): Boolean {
+        val root = tree?.let { rootDoc(it) } ?: return false
+        val files = childFiles(root)
+        return listOf("expenses.json", "pending.json", "dashboard.json").all { name ->
+            files.any { it.first == name } || writeFile(name, "[]", tree)
+        }
     }
 
     // ---------- apps ----------
@@ -251,6 +271,7 @@ class MainActivity : FlutterActivity() {
     private fun listInstalledApps(): List<Map<String, String>> {
         val pm = packageManager
         val apps = ArrayList<Map<String, String>>()
+        val seen = hashSetOf(packageName)
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = try {
             pm.queryIntentActivities(main, 0)
@@ -259,6 +280,7 @@ class MainActivity : FlutterActivity() {
         }
         for (info in resolved) {
             val pkg = info.activityInfo?.applicationInfo?.packageName ?: continue
+            if (!seen.add(pkg)) continue
             val label = try {
                 info.activityInfo.applicationInfo.loadLabel(pm).toString()
             } catch (t: Throwable) {
@@ -270,43 +292,49 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun notifAccessGranted(): Boolean =
-        NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+        if (Build.VERSION.SDK_INT >= 27) {
+            notifications.isNotificationListenerAccessGranted(
+                ComponentName(this, SakuNotificationListener::class.java)
+            )
+        } else {
+            NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+        }
 
     private fun getWhitelist(): Set<String> =
-        nativePrefs.getStringSet(KEY_WHITELIST, emptySet()) ?: emptySet()
+        nativePrefs.getStringSet(KEY_WHITELIST, null).orEmpty() - packageName
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_TEST) return
+        pendingTest?.success(
+            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && sendTestNotification()
+        )
+        pendingTest = null
+    }
 
     private fun sendTestNotification(): Boolean {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf("android.permission.POST_NOTIFICATIONS"),
-                4242
-            )
-            return false
-        }
-        val nm = NotificationManagerCompat.from(this)
+        val nm = notifications
+        if (!nm.areNotificationsEnabled()) return false
         val channelId = "saku_test"
-        if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(
-                NotificationChannel(channelId, "Saku uji", NotificationManager.IMPORTANCE_DEFAULT)
-            )
-        }
+        nm.createNotificationChannel(
+            NotificationChannel(channelId, "Saku uji", NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        if (nm.getNotificationChannel(channelId)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val intent = Intent(this, MainActivity::class.java)
         val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val notif = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .setContentTitle("Uji Saku")
-            .setContentText("Kamu menerima Rp25.000 dari GoPay")
+            .setContentText("Pembayaran QRIS Rp25.000 di Kedai Kopi berhasil. Hanya simulasi.")
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
         return try {
-            nm.notify(1901, notif)
+            nm.notify(TEST_ID, notif)
             true
-        } catch (t: Throwable) {
+        } catch (_: SecurityException) {
             false
         }
     }
@@ -320,5 +348,7 @@ class MainActivity : FlutterActivity() {
         const val KEY_WHITELIST = "notif_whitelist"
         const val KEY_WIDGET_TOTAL = "widget_total_today"
         const val REQUEST_PICK_FOLDER = 4243
+        const val REQUEST_TEST = 4242
+        const val TEST_ID = 1901
     }
 }

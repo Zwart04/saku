@@ -15,340 +15,620 @@ class OnboardingGate extends StatefulWidget {
   State<OnboardingGate> createState() => _OnboardingGateState();
 }
 
-class _OnboardingGateState extends State<OnboardingGate> {
-  int step = 0;
-  bool folderOk = false;
-  String folderName = '';
-  bool notifOk = false;
-  Set<String> picked = <String>{};
-  List<Map<String, String>> apps = <Map<String, String>>[];
-  bool loadingApps = true;
+class _OnboardingGateState extends State<OnboardingGate>
+    with WidgetsBindingObserver {
+  String? _folder;
+  bool _access = false;
+  List<String>? _picked;
 
   @override
   void initState() {
     super.initState();
-    _refreshFolder();
-    _refreshNotif();
-    _loadApps();
-  }
-
-  Future<void> _refreshFolder() async {
-    final ok = await SakuChannel.folderReady();
-    final name = await SakuChannel.folderName();
-    if (!mounted) return;
-    setState(() {
-      folderOk = ok;
-      folderName = name ?? '';
-    });
-  }
-
-  Future<void> _refreshNotif() async {
-    final ok = await SakuChannel.notifAccessGranted();
-    if (!mounted) return;
-    setState(() => notifOk = ok);
-  }
-
-  Future<void> _loadApps() async {
-    final list = await SakuChannel.listInstalledApps();
-    list.sort((a, b) => (a['label'] ?? '').toLowerCase().compareTo((b['label'] ?? '').toLowerCase()));
-    if (!mounted) return;
-    setState(() {
-      apps = list;
-      loadingApps = false;
-    });
+    WidgetsBinding.instance.addObserver(this);
+    _refreshAccess();
+    _loadSelection();
+    _loadFolder();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text('Kenalan dulu dengan Saku'),
-        actions: [
-          if (step > 0)
-            IconButton(
-              onPressed: () => setState(() => step -= 1),
-              icon: const Icon(Icons.arrow_back),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _progress(),
-              Expanded(child: _stepBody()),
-              Row(
-                children: [
-                  TextButton(
-                    onPressed: () => widget.onDone(picked.toList()),
-                    child: const Text('Lewati'),
-                  ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: _next,
-                    child: Text(step == 3 ? 'Mulai pakai Saku' : 'Lanjut'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
-  Widget _progress() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        children: List.generate(4, (i) {
-          final done = i < step;
-          final active = i == step;
-          return Expanded(
-            child: Container(
-              height: 5,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
-                color: done || active ? C.warmDeep : const Color(0xFFEAE4DA),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshAccess();
   }
 
-  Widget _stepBody() {
-    switch (step) {
-      case 0:
-        return const _Intro();
-      case 1:
-        return _FolderStep(folderOk: folderOk, folderName: folderName, onPick: _pickFolder);
-      case 2:
-        return _NotifStep(
-          notifOk: notifOk,
-          onOpenSettings: () async {
-            await SakuChannel.openNotifAccessSettings();
-            await _refreshNotif();
-          },
-        );
-      default:
-        return _WhitelistStep(
-          apps: apps,
-          loading: loadingApps,
-          picked: picked,
-          onToggle: (pkg) => setState(() {
-            if (picked.contains(pkg)) {
-              picked.remove(pkg);
-            } else {
-              picked.add(pkg);
-            }
-          }),
-        );
-    }
+  Future<void> _loadSelection() async {
+    final selected = await widget.store.getWhitelist();
+    if (mounted) setState(() => _picked = selected);
+  }
+
+  Future<void> _refreshAccess() async {
+    final enabled = await widget.store.notifAccessGranted();
+    if (mounted) setState(() => _access = enabled);
+  }
+
+  Future<void> _loadFolder() async {
+    final ready = await widget.store.ensureFolder();
+    final name = ready ? await widget.store.folderNameText() : null;
+    if (mounted) setState(() => _folder = name);
   }
 
   Future<void> _pickFolder() async {
     final ok = await SakuChannel.pickFolder();
+    if (!mounted) return;
     if (ok) {
-      await widget.store.bootstrapFromFolder();
+      await _loadFolder();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content:
+                Text('Folder tidak berubah. Pilih folder yang bisa ditulis.')),
+      );
     }
-    await _refreshFolder();
   }
 
-  void _next() {
-    if (step == 3) {
-      widget.onDone(picked.toList());
-      return;
-    }
-    setState(() => step += 1);
+  Future<void> _openSettings() async {
+    await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => NotificationGuide(packages: _picked!),
+        ));
   }
-}
 
-class _Intro extends StatelessWidget {
-  const _Intro();
+  Future<void> _chooseApps() async {
+    final selected = await Navigator.push<List<String>>(
+      context,
+      MaterialPageRoute(
+          builder: (_) => NotificationAppPicker(initial: _picked!)),
+    );
+    if (mounted && selected != null) setState(() => _picked = selected);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
-        Mascot(size: 110, mood: Mood.happy),
-        SizedBox(height: 16),
-        Text(
-          'Aku Saku, teman catat pengeluaranmu.',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, height: 1.3),
-        ),
-        SizedBox(height: 10),
-        Text(
-          'Semua data cuma ada di HP kamu — offline, tanpa iklan, tanpa server. '
-          'Selama 3 langkah berikutnya kita siapkan folder data, pembaca notifikasi, dan pilihan aplikasi yang mau aku pantau.',
-          style: TextStyle(fontSize: 14, height: 1.5),
-        ),
+    final count = _picked?.length ?? 0;
+    return _SetupPage(
+      back: false,
+      action: _folder == null ? 'Jelajahi tanpa folder' : 'Mulai pakai Saku',
+      onPressed: _picked == null ? null : () => widget.onDone(_picked!),
+      children: [
+        const Align(
+            alignment: Alignment.centerLeft,
+            child: Mascot(size: 104, mood: Mood.happy)),
+        const _Heading('Halo, aku Saku.',
+            'Ketik “kopi 18 ribu” di chat. Aku catat dan hitung pengeluaranmu langsung di HP, tanpa internet.'),
+        const _Section('Penyimpanan'),
+        _Panel(
+            child: _choice(
+                Icons.folder_open_rounded,
+                _folder == null ? 'Pilih folder' : 'Ganti folder',
+                _folder ?? 'Buat folder lokal untuk catatanmu.',
+                _pickFolder)),
+        const _Section('Catat otomatis · Opsional'),
+        _Panel(
+            child: Column(children: [
+          _choice(
+              Icons.account_balance_outlined,
+              'Pilih aplikasi',
+              count == 0
+                  ? 'Nonaktif · belum ada pilihan'
+                  : '$count aplikasi dipilih',
+              _picked == null ? null : _chooseApps),
+          const Divider(height: 1, indent: 54),
+          _choice(
+              Icons.notifications_outlined,
+              'Akses notifikasi',
+              _access ? 'Diizinkan' : 'Belum diizinkan',
+              _picked == null ? null : _openSettings),
+        ])),
+        const SizedBox(height: 12),
+        const Text(
+            'Saku hanya memproses notifikasi aplikasi pilihanmu. Kamu bisa mengubah pilihan kapan saja di Pengaturan.',
+            style: _caption),
       ],
     );
   }
+
+  Widget _choice(
+          IconData icon, String label, String detail, VoidCallback? onTap) =>
+      ListTile(
+        leading: Icon(icon, color: C.ink),
+        title: Text(label, style: _label),
+        subtitle: Text(detail, style: _caption),
+        trailing: const Icon(Icons.chevron_right_rounded, color: C.inkSoft),
+        onTap: onTap,
+      );
 }
 
-class _FolderStep extends StatelessWidget {
-  final bool folderOk;
-  final String folderName;
-  final Future<void> Function() onPick;
+class NotificationAppPicker extends StatefulWidget {
+  final List<String> initial;
 
-  const _FolderStep({required this.folderOk, required this.folderName, required this.onPick});
+  const NotificationAppPicker({super.key, required this.initial});
+
+  @override
+  State<NotificationAppPicker> createState() => _NotificationAppPickerState();
+}
+
+class _NotificationAppPickerState extends State<NotificationAppPicker> {
+  late final _picked = widget.initial.toSet();
+  List<Map<String, String>>? _apps;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final apps = await SakuChannel.listInstalledApps();
+    if (!mounted) return;
+    apps.sort((a, b) {
+      final first = _picked.contains(a['package']);
+      final second = _picked.contains(b['package']);
+      if (first != second) return first ? -1 : 1;
+      return a['label']!.toLowerCase().compareTo(b['label']!.toLowerCase());
+    });
+    setState(() => _apps = apps);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final apps = _apps;
+    final visible = apps == null || _query.isEmpty
+        ? apps
+        : apps
+            .where((app) =>
+                app.values.any((value) => value.toLowerCase().contains(_query)))
+            .toList();
+    return _SetupPage(
+      action: _picked.isEmpty
+          ? 'Matikan pembacaan'
+          : 'Simpan pilihan (${_picked.length})',
+      rows: visible == null || visible.isEmpty
+          ? null
+          : SliverList.builder(
+              itemCount: visible.length,
+              itemBuilder: (_, i) =>
+                  _appSwitch(visible[i], i == 0, i == visible.length - 1),
+            ),
+      onPressed: () => Navigator.pop(context, _picked.toList()),
+      trailing: TextButton(
+        onPressed: _picked.isEmpty ? null : () => setState(_picked.clear),
+        child: const Text('Kosongkan'),
+      ),
       children: [
-        const Icon(Icons.folder_copy_outlined, size: 44, color: C.warmDeep),
-        const SizedBox(height: 12),
-        const Text(
-          'Langkah 1 — Kotak penyimpanan',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Pilih (atau buat) folder khusus, misalnya "Saku" di Download. '
-          'Isi folder ini tetap ada walau aplikasinya dibongkar — begitu Saku dipasang lagi, datamu langsung balik.\n\n'
-          'Mau datanya bisa dibuka dari laptop? Pilih folder di Google Drive lewat picker yang sama.',
-          style: TextStyle(fontSize: 14, height: 1.5),
+        const _Heading('Catat otomatis',
+            'Pilih bank dan dompet digital yang ingin kamu pantau. Kosongkan pilihan untuk berhenti.'),
+        TextField(
+          onChanged: (value) =>
+              setState(() => _query = value.toLowerCase().trim()),
+          decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Cari BCA, GoPay, atau aplikasi lain'),
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: onPick,
-          icon: const Icon(Icons.folder_open),
-          label: const Text('Pilih / buat folder'),
-        ),
-        if (folderOk)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle, color: C.mintDeep, size: 18),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Folder aktif: $folderName',
-                    style: const TextStyle(fontSize: 12, color: C.mintDeep),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (visible == null)
+          const Center(child: CircularProgressIndicator())
+        else if (visible.isEmpty)
+          Text(
+              _query.isEmpty
+                  ? 'Daftar aplikasi tidak tersedia.'
+                  : 'Aplikasi tidak ditemukan.',
+              style: _caption),
       ],
+    );
+  }
+
+  Widget _appSwitch(Map<String, String> app, bool first, bool last) {
+    final package = app['package']!;
+    final label = app['label']!.isEmpty ? package : app['label']!;
+    const radius = Radius.circular(20);
+    return Material(
+      color: C.panel,
+      borderRadius: BorderRadius.vertical(
+          top: first ? radius : Radius.zero,
+          bottom: last ? radius : Radius.zero),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        SwitchListTile.adaptive(
+          secondary: _AppMark(label),
+          title: Text(label, style: _label),
+          subtitle: Text(package, style: _caption),
+          activeTrackColor: C.green,
+          activeThumbColor: Colors.white,
+          value: _picked.contains(package),
+          onChanged: (enabled) => setState(() {
+            if (enabled) {
+              _picked.add(package);
+            } else {
+              _picked.remove(package);
+            }
+          }),
+        ),
+        if (!last) const Divider(height: 1, indent: 64),
+      ]),
     );
   }
 }
 
-class _NotifStep extends StatelessWidget {
-  final bool notifOk;
-  final Future<void> Function() onOpenSettings;
+const _caption = TextStyle(fontSize: 14, height: 1.35, color: C.inkSoft);
+const _label = TextStyle(
+    fontSize: 16, height: 1.25, fontWeight: FontWeight.w600, color: C.ink);
 
-  const _NotifStep({required this.notifOk, required this.onOpenSettings});
+class _AppMark extends StatelessWidget {
+  final String label;
+  const _AppMark(this.label);
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.notifications_active_outlined, size: 44, color: C.warmDeep),
-          const SizedBox(height: 12),
-          const Text(
-            'Langkah 2 — Pembaca notifikasi',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Saku bisa menangkap nominal dari notifikasi GoPay/OVO/bank, lalu menunggu konfirmasimu.\n\n'
-            'Catatan penting:\n'
-            '1. Kalau tombol "Notification access" tidak bisa dinyalakan, buka Setelan → Aplikasi → Saku → menu titik tiga → "Izinkan setelan terbatas" dulu. Ini normal untuk aplikasi luar Play Store.\n'
-            '2. Google Play Protect mungkin memperingatkan saat install APK — pilih "Tetap instal". Saku tidak meminta izin aneh-aneh.\n'
-            '3. Untuk HP Xiaomi/MIUI/HyperOS: izinkan juga "Mulai otomatis" (Autostart) supaya Saku tetap aktif.',
-            style: TextStyle(fontSize: 14, height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onOpenSettings,
-            icon: const Icon(Icons.settings),
-            label: const Text('Buka "Notification access"'),
-          ),
-          if (notifOk)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Row(
-                children: [
-                  Icon(Icons.check_circle, color: C.mintDeep, size: 18),
-                  SizedBox(width: 6),
-                  Text('Akses notifikasi aktif', style: TextStyle(fontSize: 12, color: C.mintDeep)),
+    const colors = [
+      Color(0xFF245DA9),
+      Color(0xFF733F9D),
+      Color(0xFFA94618),
+      C.mintDeep
+    ];
+    return ExcludeSemantics(
+        child: CircleAvatar(
+      radius: 16,
+      backgroundColor: colors[label.codeUnitAt(0) % colors.length],
+      foregroundColor: Colors.white,
+      child: Text(label.characters.first.toUpperCase(),
+          style: const TextStyle(fontWeight: FontWeight.bold)),
+    ));
+  }
+}
+
+class _SetupPage extends StatelessWidget {
+  final bool back;
+  final String action;
+  final VoidCallback? onPressed;
+  final Widget? trailing;
+  final Widget? secondary;
+  final Widget? rows;
+  final List<Widget> children;
+
+  const _SetupPage(
+      {this.back = true,
+      required this.action,
+      required this.onPressed,
+      this.trailing,
+      this.secondary,
+      this.rows,
+      required this.children});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (back)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Row(children: [
+                  IconButton.outlined(
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
+                    style: IconButton.styleFrom(
+                        side: const BorderSide(color: C.line),
+                        foregroundColor: C.ink),
+                    onPressed: () => Navigator.maybePop(context),
+                    icon:
+                        const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                  ),
+                  const Spacer(),
+                  if (trailing != null) trailing!,
+                ]),
+              ),
+            Expanded(
+                child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverList.list(
+                      children: [const SizedBox(height: 12), ...children]),
+                  if (rows != null) rows!,
+                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
                 ],
               ),
+            )),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 54),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w600),
+                ),
+                onPressed: onPressed,
+                child: Text(action),
+              ),
             ),
-        ],
-      ),
+            if (secondary != null) secondary!,
+          ]),
+        ),
+      );
+}
+
+class _Heading extends StatelessWidget {
+  final String title;
+  final String lead;
+  const _Heading(this.title, this.lead);
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title,
+            semanticsLabel: title.replaceAll('\n', ' '),
+            style: const TextStyle(
+                fontSize: 32,
+                height: 1.16,
+                letterSpacing: -1,
+                fontWeight: FontWeight.w800,
+                color: C.ink)),
+        const SizedBox(height: 10),
+        Text(lead, style: _caption.copyWith(fontSize: 16)),
+        const SizedBox(height: 20),
+      ]);
+}
+
+class _Section extends StatelessWidget {
+  final String text;
+  const _Section(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 8),
+        child: Text(text, style: _label),
+      );
+}
+
+class _Panel extends StatelessWidget {
+  final Widget child;
+  const _Panel({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: C.panel,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
+}
+
+class NotificationGuide extends StatefulWidget {
+  final List<String> packages;
+  const NotificationGuide({super.key, required this.packages});
+
+  @override
+  State<NotificationGuide> createState() => _NotificationGuideState();
+}
+
+class _NotificationGuideState extends State<NotificationGuide> {
+  final _pages = PageController(viewportFraction: .94);
+  int _page = 0;
+  List<String>? _labels;
+  static const _steps = [
+    'Di daftar akses notifikasi Android, ketuk Saku Lokal.',
+    'Aktifkan “Izinkan akses notifikasi”.',
+    'Baca penjelasan Android, lalu ketuk “Izinkan” jika setuju.',
+    'Kembali ke Saku. Pastikan aplikasi yang kamu inginkan sudah dipilih.',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.packages.isNotEmpty) _loadLabels();
+  }
+
+  Future<void> _loadLabels() async {
+    final apps = await SakuChannel.listInstalledApps();
+    if (!mounted) return;
+    final labels = {for (final app in apps) app['package']: app['label']};
+    setState(() =>
+        _labels = [for (final pkg in widget.packages) labels[pkg] ?? pkg]);
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    final ok = await SakuChannel.openNotifAccessSettings();
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Cari “Akses notifikasi” di setelan Android.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = _labels;
+    final summary = widget.packages.isEmpty
+        ? 'Belum ada aplikasi pilihan'
+        : labels == null
+            ? '${widget.packages.length} aplikasi pilihan'
+            : 'dari ${labels.join(', ')}';
+    return _SetupPage(
+      action: 'Buka setelan',
+      onPressed: _open,
+      secondary: TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Nanti saja', style: _label)),
+      children: [
+        const _Heading('Sekali pasang,\njalan sendiri',
+            'Satu izin untuk semua bank dan dompet digital pilihanmu. Sekitar satu menit.'),
+        _Panel(
+            child: Padding(
+          padding: const EdgeInsets.all(16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              SizedBox(
+                  width: 38,
+                  child:
+                      labels == null || labels.isEmpty || labels.first.isEmpty
+                          ? const Icon(Icons.account_balance_rounded)
+                          : Center(child: _AppMark(labels.first))),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    const Text('Saat notifikasi masuk', style: _caption),
+                    Text(summary, style: _label),
+                  ])),
+            ]),
+            const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Icon(Icons.arrow_downward_rounded,
+                    color: Colors.black26, size: 18)),
+            const Row(children: [
+              Mascot(size: 38, mood: Mood.happy),
+              SizedBox(width: 12),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text('Jalankan', style: _caption),
+                    Text('Catat ke Saku', style: _label),
+                  ])),
+            ]),
+          ]),
+        )),
+        const SizedBox(height: 18),
+        SizedBox(
+          height: 174 + 6 * MediaQuery.textScalerOf(context).scale(16),
+          child: PageView.builder(
+            controller: _pages,
+            padEnds: false,
+            itemCount: _steps.length,
+            onPageChanged: (index) => setState(() => _page = index),
+            itemBuilder: (context, index) => Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: _Panel(
+                  child: SingleChildScrollView(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                          child: SizedBox(
+                              height: 142,
+                              width: double.infinity,
+                              child: FittedBox(
+                                child: _AndroidStep(index),
+                              ))),
+                      const SizedBox(height: 12),
+                      Text('Langkah ${index + 1} dari ${_steps.length}',
+                          style: _caption),
+                      Text(_steps[index], style: _label),
+                    ]),
+              )),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < _steps.length; i++)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == _page ? 18 : 7,
+              height: 7,
+              decoration: BoxDecoration(
+                  color: i == _page ? C.ink : C.line,
+                  borderRadius: BorderRadius.circular(4)),
+            ),
+        ]),
+        const SizedBox(height: 14),
+        const Text(
+            'Android memberi akses luas ke notifikasi. Saku hanya memproses aplikasi pilihanmu di HP ini. Tanpa pilihan, pembacaan nonaktif. Izin bisa dicabut kapan saja.',
+            style: _caption),
+      ],
     );
   }
 }
 
-class _WhitelistStep extends StatelessWidget {
-  final List<Map<String, String>> apps;
-  final bool loading;
-  final Set<String> picked;
-  final ValueChanged<String> onToggle;
-
-  const _WhitelistStep({
-    required this.apps,
-    required this.loading,
-    required this.picked,
-    required this.onToggle,
-  });
+class _AndroidStep extends StatelessWidget {
+  final int index;
+  const _AndroidStep(this.index);
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.admin_panel_settings_outlined, size: 44, color: C.warmDeep),
-        const SizedBox(height: 12),
-        const Text(
-          'Langkah 3 — Pilih app yang mau dipantau',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Saku hanya membaca notifikasi dari aplikasi yang kamu pilih. Kosongkan kalau mau aku pilih otomatis yang terlihat seperti notifikasi keuangan.',
-          style: TextStyle(fontSize: 13, height: 1.45),
-        ),
-        const SizedBox(height: 8),
-        if (loading)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: CircularProgressIndicator(),
-          )
-        else
+    const headings = [
+      'Akses notifikasi',
+      'Saku Lokal',
+      'Izinkan akses?',
+      'Catat otomatis'
+    ];
+    const labels = [
+      'Saku Lokal',
+      'Izinkan akses notifikasi',
+      'Izinkan',
+      'Pilih aplikasi'
+    ];
+    return Container(
+      width: 300,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(
+              index == 2
+                  ? Icons.notifications_outlined
+                  : Icons.arrow_back_rounded,
+              size: 20),
+          const SizedBox(width: 10),
           Expanded(
-            child: ListView.builder(
-              itemCount: apps.length,
-              itemBuilder: (context, i) {
-                final app = apps[i];
-                final label = app['label'] ?? app['package'] ?? '';
-                return CheckboxListTile(
-                  dense: true,
-                  value: picked.contains(app['package']),
-                  onChanged: (_) => onToggle(app['package'] ?? ''),
-                  title: Text(label, style: const TextStyle(fontSize: 14)),
-                  subtitle: Text(app['package'] ?? '', style: const TextStyle(fontSize: 10, color: C.inkSoft)),
-                );
-              },
-            ),
-          ),
-      ],
+              child:
+                  Text(headings[index], style: _label.copyWith(fontSize: 20))),
+        ]),
+        const SizedBox(height: 10),
+        Text(
+            index == 2
+                ? 'Saku dapat membaca notifikasi di perangkat ini.'
+                : index == 3
+                    ? 'Akses notifikasi diizinkan'
+                    : 'Notifikasi perangkat',
+            style: _caption),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              border: Border.all(width: 2, color: const Color(0xFF4597EC)),
+              borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            if (index == 0)
+              const Mascot(size: 30)
+            else if (index == 2)
+              const Icon(Icons.check, color: C.mintDeep)
+            else
+              const Icon(Icons.tune_rounded),
+            const SizedBox(width: 8),
+            Expanded(child: Text(labels[index], style: _label)),
+            if (index == 1)
+              const Icon(Icons.toggle_on_rounded, color: C.green, size: 38)
+            else if (index != 2)
+              const Icon(Icons.chevron_right_rounded),
+          ]),
+        ),
+      ]),
     );
   }
 }

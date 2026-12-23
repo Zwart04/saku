@@ -67,8 +67,12 @@ class Expense {
 
   factory Expense.fromJson(Map<String, dynamic> j) => Expense(
         id: j['id']?.toString() ?? SakuId.next('e'),
-        timestamp: j['timestamp'] is int ? j['timestamp'] as int : int.tryParse('${j['timestamp']}') ?? 0,
-        amount: j['amount'] is int ? j['amount'] as int : int.tryParse('${j['amount']}') ?? 0,
+        timestamp: j['timestamp'] is int
+            ? j['timestamp'] as int
+            : int.tryParse('${j['timestamp']}') ?? 0,
+        amount: j['amount'] is int
+            ? j['amount'] as int
+            : int.tryParse('${j['amount']}') ?? 0,
         category: j['category']?.toString() ?? 'Lainnya',
         merchant: j['merchant']?.toString() ?? '',
         note: j['note']?.toString() ?? '',
@@ -128,8 +132,12 @@ class PendingExpense {
 
   factory PendingExpense.fromJson(Map<String, dynamic> j) => PendingExpense(
         id: j['id']?.toString() ?? SakuId.next('p'),
-        timestamp: j['timestamp'] is int ? j['timestamp'] as int : int.tryParse('${j['timestamp']}') ?? 0,
-        amount: j['amount'] is int ? j['amount'] as int : int.tryParse('${j['amount']}') ?? 0,
+        timestamp: j['timestamp'] is int
+            ? j['timestamp'] as int
+            : int.tryParse('${j['timestamp']}') ?? 0,
+        amount: j['amount'] is int
+            ? j['amount'] as int
+            : int.tryParse('${j['amount']}') ?? 0,
         merchant: j['merchant']?.toString() ?? '',
         category: j['category']?.toString() ?? 'Lainnya',
         rawText: j['rawText']?.toString() ?? '',
@@ -145,6 +153,7 @@ class CardDef {
   final String title;
   final ChartKind chartKind;
   final int days;
+  final bool currentMonth;
   final String? startDate;
   final String? endDate;
   final int limit;
@@ -155,6 +164,7 @@ class CardDef {
     required this.title,
     this.chartKind = ChartKind.bar,
     this.days = 30,
+    this.currentMonth = false,
     this.startDate,
     this.endDate,
     this.limit = 5,
@@ -175,19 +185,27 @@ class CardDef {
         title: title ?? this.title,
         chartKind: chartKind ?? this.chartKind,
         days: days ?? this.days,
+        currentMonth: currentMonth &&
+            days == null &&
+            startDate == null &&
+            endDate == null,
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
         limit: limit ?? this.limit,
       );
 
-  String rangeLabel() =>
-      (startDate != null && endDate != null) ? '$startDate s/d $endDate' : 'Terakhir $days hari';
+  String rangeLabel() => currentMonth
+      ? 'Sejak tanggal 1'
+      : (startDate != null && endDate != null)
+          ? '$startDate s/d $endDate'
+          : 'Terakhir $days hari';
 
   factory CardDef.create({
     required String type,
     required String title,
     ChartKind chartKind = ChartKind.bar,
     int days = 30,
+    bool currentMonth = false,
     String? startDate,
     String? endDate,
     int limit = 5,
@@ -198,6 +216,7 @@ class CardDef {
         title: title,
         chartKind: chartKind,
         days: days,
+        currentMonth: currentMonth,
         startDate: startDate,
         endDate: endDate,
         limit: limit,
@@ -209,6 +228,7 @@ class CardDef {
         'title': title,
         'chartKind': chartKind.name,
         'days': days,
+        'currentMonth': currentMonth,
         'startDate': startDate,
         'endDate': endDate,
         'limit': limit,
@@ -223,6 +243,12 @@ class CardDef {
           orElse: () => ChartKind.bar,
         ),
         days: j['days'] is int ? j['days'] as int : 30,
+        currentMonth: j['currentMonth'] == true ||
+            (j['currentMonth'] == null &&
+                j['startDate'] == null &&
+                j['endDate'] == null &&
+                j['days'] == 30 &&
+                j['title'].toString().endsWith('bulan ini')),
         startDate: j['startDate']?.toString(),
         endDate: j['endDate']?.toString(),
         limit: j['limit'] is int ? j['limit'] as int : 5,
@@ -230,44 +256,63 @@ class CardDef {
 }
 
 List<CardDef> getDefaultDashboard() => <CardDef>[
-      CardDef.create(type: 'total', title: 'Pengeluaran bulan ini', days: 30),
-      CardDef.create(type: 'chart', title: 'Trend harian — bulan ini', chartKind: ChartKind.bar, days: 30),
-      CardDef.create(type: 'category', title: 'Kategori terbesar — bulan ini', days: 30),
-      CardDef.create(type: 'list', title: 'Transaksi terbaru', days: 30, limit: 8),
+      CardDef.create(
+          type: 'total', title: 'Pengeluaran bulan ini', currentMonth: true),
+      CardDef.create(
+          type: 'chart',
+          title: 'Tren harian — bulan ini',
+          chartKind: ChartKind.bar,
+          currentMonth: true),
+      CardDef.create(
+          type: 'category',
+          title: 'Kategori terbesar — bulan ini',
+          currentMonth: true),
+      CardDef.create(
+          type: 'list', title: 'Transaksi terbaru', days: 30, limit: 8),
     ];
 
 class JsonSerde {
-  static String expensesToJson(List<Expense> list) => jsonEncode(list.map((e) => e.toJson()).toList());
+  static String expensesToJson(List<Expense> list) =>
+      jsonEncode(list.map((e) => e.toJson()).toList());
 
   static List<Expense> expensesFromJson(String raw) {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
-        return decoded.map((e) => Expense.fromJson((e as Map).cast<String, dynamic>())).toList();
+        return decoded
+            .map((e) => Expense.fromJson((e as Map).cast<String, dynamic>()))
+            .toList();
       }
     } catch (_) {}
     return <Expense>[];
   }
 
-  static String pendingsToJson(List<PendingExpense> list) => jsonEncode(list.map((e) => e.toJson()).toList());
+  static String pendingsToJson(List<PendingExpense> list) =>
+      jsonEncode(list.map((e) => e.toJson()).toList());
 
   static List<PendingExpense> pendingsFromJson(String raw) {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
-        return decoded.map((e) => PendingExpense.fromJson((e as Map).cast<String, dynamic>())).toList();
+        return decoded
+            .map((e) =>
+                PendingExpense.fromJson((e as Map).cast<String, dynamic>()))
+            .toList();
       }
     } catch (_) {}
     return <PendingExpense>[];
   }
 
-  static String cardsToJson(List<CardDef> list) => jsonEncode(list.map((e) => e.toJson()).toList());
+  static String cardsToJson(List<CardDef> list) =>
+      jsonEncode(list.map((e) => e.toJson()).toList());
 
   static List<CardDef> cardsFromJson(String raw) {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
-        return decoded.map((e) => CardDef.fromJson((e as Map).cast<String, dynamic>())).toList();
+        return decoded
+            .map((e) => CardDef.fromJson((e as Map).cast<String, dynamic>()))
+            .toList();
       }
     } catch (_) {}
     return <CardDef>[];
@@ -287,4 +332,6 @@ String formatRupiah(int amount) {
 }
 
 String dateKeyOf(int timestamp) =>
-    DateTime.fromMillisecondsSinceEpoch(timestamp).toIso8601String().substring(0, 10);
+    DateTime.fromMillisecondsSinceEpoch(timestamp)
+        .toIso8601String()
+        .substring(0, 10);

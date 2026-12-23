@@ -1,97 +1,76 @@
 package id.zwart.saku
 
 import android.app.Notification
-import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.util.Log
 import io.flutter.plugin.common.EventChannel
 
-/**
- * Pembaca notifikasi. Event diteruskan ke Flutter lewat EventChannel "saku/notifs".
- * Filter native: kalau whitelist (dipilih user di onboarding) tidak kosong,
- * hanya notifikasi dari app di whitelist yang diteruskan.
- */
 class SakuNotificationListener : NotificationListenerService() {
-
-    override fun onListenerConnected() {
-        super.onListenerConnected()
-        Log.d("SakuNotif", "listener connected")
-    }
+    private val prefs by lazy { getSharedPreferences("saku_native", MODE_PRIVATE) }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName
+        val test = pkg == packageName && sbn.id == MainActivity.TEST_ID
+        if (!test && (pkg == packageName ||
+            pkg !in prefs.getStringSet(MainActivity.KEY_WHITELIST, null).orEmpty())) return
         val notification = sbn.notification ?: return
+        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val extras = notification.extras ?: return
-
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val builder = StringBuilder()
-        for (key in TEXT_KEYS) {
-            val v = extras.getCharSequence(key)?.toString()
-            if (!v.isNullOrBlank()) {
-                builder.append(v).append(' ')
-            }
+        fun field(key: String) = extras.getCharSequence(key)?.toString().orEmpty().trim()
+        val title = field(Notification.EXTRA_TITLE)
+        val short = field(Notification.EXTRA_TEXT)
+        val big = field(Notification.EXTRA_BIG_TEXT)
+        val sub = field(Notification.EXTRA_SUB_TEXT)
+        if (sensitive.containsMatchIn(title) || sensitive.containsMatchIn(short) ||
+            sensitive.containsMatchIn(big) || sensitive.containsMatchIn(sub)) return
+        val text = when {
+            big.contains(short) -> big
+            short.contains(big) -> short
+            else -> "$short $big"
         }
-        val text = builder.toString().trim()
-        if (title.isBlank() && text.isBlank()) return
-
-        val prefs = getSharedPreferences("saku_native", Context.MODE_PRIVATE)
-        val whitelist = prefs.getStringSet("notif_whitelist", emptySet()) ?: emptySet()
-        if (whitelist.isNotEmpty() && sbn.packageName !in whitelist) return
-
-        val event = mapOf(
-            "package" to sbn.packageName,
+        if (!currency.containsMatchIn(title) && !currency.containsMatchIn(text)) return
+        SakuNotifBridge.emit(mapOf(
+            "package" to pkg,
+            "key" to sbn.key,
             "title" to title,
             "text" to text,
-            "timestamp" to sbn.postTime
-        )
-        SakuNotifBridge.emit(event)
+            "timestamp" to sbn.postTime,
+            "isTest" to test
+        ))
     }
 
     companion object {
-        private val TEXT_KEYS = arrayOf(
-            Notification.EXTRA_TEXT,
-            Notification.EXTRA_BIG_TEXT,
-            Notification.EXTRA_SUB_TEXT
+        private val currency = Regex("""\b(?:rp\.?|idr)\s*\d""", RegexOption.IGNORE_CASE)
+        private val sensitive = Regex(
+            """\b(?:otp|pin|cvv|cvc|password|passcode|one[ -]?time|verification code|kode (?:akses|rahasia|verifikasi|keamanan|autentikasi)|jangan (?:pernah )?(?:bagikan|berikan))\b""",
+            RegexOption.IGNORE_CASE
         )
     }
 }
 
+// Android 8+ memanggil listener dan EventChannel di thread utama.
 object SakuNotifBridge {
-    @Volatile
-    var sink: EventChannel.EventSink? = null
-
-    private val buffer = ArrayDeque<Map<String, Any?>>()
+    private var sink: EventChannel.EventSink? = null
+    private val buffer = ArrayDeque<Map<String, Any>>()
     private const val MAX_BUFFER = 40
 
-    fun emit(event: Map<String, Any?>) {
-        val s = sink
-        if (s != null) {
-            try {
-                s.success(event)
-            } catch (t: Throwable) {
-                bufferEvent(event)
-            }
-        } else {
-            bufferEvent(event)
+    fun emit(event: Map<String, Any>) {
+        val active = sink
+        if (active != null) {
+            active.success(event)
+        } else if (event["isTest"] != true) {
+            if (buffer.size >= MAX_BUFFER) buffer.removeFirst()
+            buffer.addLast(event)
         }
     }
 
-    @Synchronized
-    private fun bufferEvent(event: Map<String, Any?>) {
-        if (buffer.size >= MAX_BUFFER) buffer.removeFirst()
-        buffer.addLast(event)
+    fun keepOnly(allowed: Set<String>) {
+        buffer.removeAll { it["package"] as String !in allowed }
     }
 
-    @Synchronized
-    fun flushBuffered() {
-        val s = sink ?: return
-        while (buffer.isNotEmpty()) {
-            val e = buffer.removeFirst()
-            try {
-                s.success(e)
-            } catch (t: Throwable) {
-                return
-            }
-        }
+    fun listen(events: EventChannel.EventSink?) {
+        sink = events
+        if (events == null) return
+        while (buffer.isNotEmpty()) events.success(buffer.removeFirst())
     }
 }

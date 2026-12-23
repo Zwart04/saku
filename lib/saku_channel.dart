@@ -45,7 +45,9 @@ class SakuChannel {
 
   static Future<bool> writeFile(String name, String content) async {
     try {
-      return await folder.invokeMethod<bool>('write', {'name': name, 'content': content}) ?? false;
+      return await folder.invokeMethod<bool>(
+              'write', {'name': name, 'content': content}) ??
+          false;
     } on PlatformException {
       return false;
     }
@@ -61,7 +63,9 @@ class SakuChannel {
 
   static Future<bool> appendCsv(String name, String line) async {
     try {
-      return await folder.invokeMethod<bool>('appendCsv', {'name': name, 'content': line}) ?? false;
+      return await folder.invokeMethod<bool>(
+              'appendCsv', {'name': name, 'content': line}) ??
+          false;
     } on PlatformException {
       return false;
     }
@@ -91,39 +95,29 @@ class SakuChannel {
     }
   }
 
-  static Future<void> openNotifAccessSettings() async {
+  static Future<bool> openNotifAccessSettings() =>
+      _request('openNotifSettings');
+
+  static Future<bool> sendTestNotification() => _request('testNotif');
+
+  static Future<bool> _request(String method, [Object? arguments]) async {
     try {
-      await apps.invokeMethod<void>('openNotifSettings');
+      return await apps.invokeMethod<bool>(method, arguments) ?? false;
     } on PlatformException {
-      // abaikan
+      return false;
     }
   }
 
-  static Future<void> sendTestNotification() async {
+  static Future<List<String>?> getWhitelist() async {
     try {
-      await apps.invokeMethod<void>('testNotif');
+      return await apps.invokeListMethod<String>('getWhitelist');
     } on PlatformException {
-      // abaikan
+      return null;
     }
   }
 
-  /// Whitelist app untuk pembaca notifikasi (disimpan native biar listener bisa akses).
-  static Future<List<String>> getWhitelist() async {
-    try {
-      final raw = await apps.invokeMethod<List<dynamic>>('getWhitelist') ?? <dynamic>[];
-      return raw.map((e) => e.toString()).toList();
-    } on PlatformException {
-      return <String>[];
-    }
-  }
-
-  static Future<void> setWhitelist(List<String> packages) async {
-    try {
-      await apps.invokeMethod<void>('setWhitelist', {'packages': packages});
-    } on PlatformException {
-      // abaikan
-    }
-  }
+  static Future<bool> setWhitelist(List<String> packages) =>
+      _request('setWhitelist', {'packages': packages});
 
   static Future<void> updateWidget(int totalToday) async {
     try {

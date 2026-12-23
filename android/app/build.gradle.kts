@@ -15,8 +15,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "id.zwart.saku"
+        applicationId = "id.zwart.saku.local"
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -29,10 +28,10 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("zwart-money-agent.jks")
-            storePassword = "zwartmoney2026"
-            keyAlias = "zwartmoney"
-            keyPassword = "zwartmoney2026"
+            storeFile = System.getenv("SAKU_KEYSTORE")?.let { file(it) }
+            keyAlias = "saku"
+            storePassword = System.getenv("SAKU_STORE_PASSWORD")
+            keyPassword = storePassword
         }
     }
 

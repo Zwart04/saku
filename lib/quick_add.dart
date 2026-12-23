@@ -21,55 +21,51 @@ class QuickAddSheet extends StatefulWidget {
 }
 
 class _QuickAddSheetState extends State<QuickAddSheet> {
-  final TextEditingController controller = TextEditingController();
-  List<ParsedItem> preview = <ParsedItem>[];
+  final controller = TextEditingController();
+  List<ParsedItem> preview = const [];
   bool listening = false;
   StreamSubscription<String>? sub;
   StreamSubscription<String>? errSub;
 
-  @override
-  void initState() {
-    super.initState();
-    controller.addListener(_updatePreview);
-  }
-
-  void _updatePreview() {
-    final items = MoneyAgent.parseExpenseItems(controller.text);
-    if (!mounted) return;
-    setState(() {
-      preview = items;
-    });
+  void _updatePreview(String text) {
+    setState(() => preview = MoneyAgent.parseExpenseItems(text));
   }
 
   @override
   void dispose() {
-    controller.removeListener(_updatePreview);
-    controller.dispose();
     sub?.cancel();
     errSub?.cancel();
+    if (listening) unawaited(widget.voice.stop());
+    controller.dispose();
     super.dispose();
   }
 
   Future<void> _voice() async {
+    if (listening) {
+      await widget.voice.stop();
+      if (mounted) setState(() => listening = false);
+      return;
+    }
     final ok = await widget.voice.initialize();
+    if (!mounted) return;
     if (!ok) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Voice recognition tidak tersedia di HP ini.')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Pengenalan suara tidak tersedia di HP ini.')),
+      );
       return;
     }
     setState(() => listening = true);
-    sub ??= widget.voice.results.listen((String text) {
+    sub ??= widget.voice.results.listen((text) {
       if (!mounted) return;
-      setState(() {
-        listening = widget.voice.isListening;
-      });
-      controller.text = text;
-      controller.selection = TextSelection.fromPosition(TextPosition(offset: text.length));
+      listening = widget.voice.isListening;
+      controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      _updatePreview(text);
     });
-    errSub ??= widget.voice.errors.listen((String text) {
+    errSub ??= widget.voice.errors.listen((text) {
       if (!mounted) return;
       setState(() => listening = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -77,87 +73,114 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
     await widget.voice.start();
   }
 
+  void _submit(String text) {
+    if (text.trim().isNotEmpty) Navigator.of(context).pop(text);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return _Sheet(
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Mascot(mood: listening ? Mood.listening : Mood.idle, size: 44),
-                const SizedBox(width: 12),
-                const Text('Titip pengeluaran', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17)),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop('::scan'),
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  tooltip: 'Scan struk',
-                ),
-                IconButton(
-                  onPressed: _voice,
-                  icon: Icon(Icons.mic, color: listening ? C.warmDeep : C.inkSoft),
-                  tooltip: 'Rekam suara',
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'makan bakso 25 ribu, kopi 7k',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            Mascot(mood: listening ? Mood.listening : Mood.idle, size: 52),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                listening ? 'Mendengarkan…' : 'Titip pengeluaran',
+                style: _heading,
               ),
-              onSubmitted: (v) => Navigator.of(context).pop(v),
-            ),
-            const SizedBox(height: 10),
-            if (preview.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF6E8),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${preview.length} pengeluaran terlihat:',
-                      style: const TextStyle(fontSize: 12, color: C.inkSoft),
-                    ),
-                    for (final p in preview)
-                      Row(
-                        children: [
-                          Text('• ${p.merchant}', style: const TextStyle(fontSize: 13)),
-                          const Spacer(),
-                          Text(formatRupiah(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Batal'),
-                ),
-                const Spacer(),
-                FilledButton.icon(
-                  onPressed: () => Navigator.of(context).pop(controller.text),
-                  icon: const Icon(Icons.check),
-                  label: const Text('Catat'),
-                ),
-              ],
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 4,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            hintText: 'Makan bakso 25 ribu, kopi 7k',
+            hintMaxLines: 2,
+            filled: true,
+            fillColor: C.panel,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: C.line),
+            ),
+          ),
+          onChanged: _updatePreview,
+          onSubmitted: _submit,
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: () {
+                Navigator.of(context)
+                    .pop(widget.onScanRequested == null ? '::scan' : null);
+                widget.onScanRequested?.call();
+              },
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: const Text('Scan struk'),
+            ),
+            TextButton.icon(
+              onPressed: _voice,
+              icon: Icon(listening
+                  ? Icons.stop_circle_outlined
+                  : Icons.mic_none_rounded),
+              label: Text(listening ? 'Berhenti' : 'Rekam suara'),
+            ),
+          ],
+        ),
+        if (preview.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: C.panel,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${preview.length} pengeluaran terbaca',
+                  style: const TextStyle(color: C.inkSoft, fontSize: 13),
+                ),
+                for (final item in preview)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        CategoryBadge(item.category),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            children: [
+                              Text(item.merchant),
+                              Text(formatRupiah(item.amount),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        _Actions(
+          label: 'Catat',
+          onSave: controller.text.trim().isEmpty
+              ? null
+              : () => _submit(controller.text),
+        ),
+      ],
     );
   }
 }
@@ -170,25 +193,18 @@ class ScanConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (lines.isEmpty) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Mascot(size: 80, mood: Mood.surprised),
-              const SizedBox(height: 12),
-              const Text('Tidak ada nominal terbaca dari struk ini.', textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Tutup')),
-            ],
-          ),
-        ),
-      );
-    }
-    return SafeArea(
-      child: _ScanPicker(lines: lines),
+    if (lines.isNotEmpty) return _ScanPicker(lines: lines);
+    return _Sheet(
+      children: [
+        const Center(child: Mascot(size: 80, mood: Mood.surprised)),
+        const SizedBox(height: 12),
+        const Text('Tidak ada nominal terbaca dari struk ini.',
+            textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Tutup')),
+      ],
     );
   }
 }
@@ -203,65 +219,108 @@ class _ScanPicker extends StatefulWidget {
 }
 
 class _ScanPickerState extends State<_ScanPicker> {
-  late List<ScannedLine> lines = widget.lines;
-
-  int get selectedTotal => lines.where((l) => l.selected).fold(0, (a, l) => a + (l.amount ?? 0));
+  late final lines = widget.lines.toList();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+    final selected = lines.where((line) => line.selected);
+    final total =
+        selected.fold<int>(0, (sum, line) => sum + (line.amount ?? 0));
+    return _Sheet(
+      children: [
+        const Text('Baris struk terbaca', style: _heading),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+              color: C.panel, borderRadius: BorderRadius.circular(18)),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
-              const Text('Baris struk terbaca', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-              const Spacer(),
-              Text(
-                formatRupiah(selectedTotal),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
+              const Text('Total dipilih', style: TextStyle(color: C.inkSoft)),
+              Text(formatRupiah(total), style: _heading),
             ],
           ),
-          const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.45),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: lines.length,
-              itemBuilder: (context, i) {
-                final line = lines[i];
-                return CheckboxListTile(
-                  dense: true,
-                  value: line.selected,
-                  onChanged: (v) => setState(() => lines[i] = line.copyWith(selected: v ?? false)),
-                  title: Text(line.text, style: const TextStyle(fontSize: 13)),
-                  subtitle: Text(formatRupiah(line.amount ?? 0)),
-                );
-              },
-            ),
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < lines.length; i++)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: lines[i].selected,
+            onChanged: (value) =>
+                setState(() => lines[i] = lines[i].copyWith(selected: value)),
+            title: Text(lines[i].text, style: const TextStyle(fontSize: 14)),
+            subtitle: Text(formatRupiah(lines[i].amount ?? 0)),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Batal'),
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: () {
-                  final chosen = lines.where((l) => l.selected).map((l) => l.text).join(', ');
-                  Navigator.of(context).pop(chosen);
-                },
-                icon: const Icon(Icons.check),
-                label: const Text('Catat yang dipilih'),
-              ),
-            ],
-          ),
-        ],
-      ),
+        _Actions(
+          label: 'Catat yang dipilih',
+          onSave: selected.isEmpty
+              ? null
+              : () => Navigator.of(context)
+                  .pop(selected.map((line) => line.text).join(', ')),
+        ),
+      ],
     );
   }
+}
+
+const _heading = TextStyle(
+    color: C.ink,
+    fontWeight: FontWeight.w700,
+    fontSize: 19,
+    letterSpacing: -0.4);
+
+class _Sheet extends StatelessWidget {
+  final List<Widget> children;
+
+  const _Sheet({required this.children});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                      color: C.line, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              ...children,
+            ],
+          ),
+        ),
+      );
+}
+
+class _Actions extends StatelessWidget {
+  final String label;
+  final VoidCallback? onSave;
+
+  const _Actions({required this.label, required this.onSave});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Batal')),
+            FilledButton.icon(
+                onPressed: onSave,
+                icon: const Icon(Icons.check),
+                label: Text(label)),
+          ],
+        ),
+      );
 }
