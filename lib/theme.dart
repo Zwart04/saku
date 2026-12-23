@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class C {
   static const Color cream = Colors.white;
   static const Color card = Colors.white;
-  static const Color panel = Color(0xFFF0F1F3);
+  static const Color panel = Color(0xFFF2F1F5);
   static const Color ink = Colors.black;
   static const Color inkSoft = Color(0xFF393940);
   static const Color line = Color(0xFFCCCDD3);
@@ -11,7 +11,7 @@ class C {
   static const Color danger = Color(0xFFB94338);
   static const Color warmDeep = ink;
 
-  static const Color orange = Color(0xFFFF8A16);
+  static const Color inset = Color(0xFFE7E6EB);
   static const Color mintDeep = Color(0xFF00594F);
 
   static const List<Color> palette = <Color>[
@@ -134,11 +134,11 @@ ThemeData sakuTheme() {
       backgroundColor: C.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      indicatorColor: C.orange,
+      indicatorColor: C.ink,
       height: 70,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? C.ink : C.inkSoft,
+          color: states.contains(WidgetState.selected) ? C.card : C.inkSoft,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {

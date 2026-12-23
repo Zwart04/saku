@@ -336,7 +336,7 @@ class _AgentTabState extends State<AgentTab> {
       children: [
         if (!typing)
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 12, 14, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
             child: Row(
               children: [
                 const Expanded(child: Text('Saku', style: _title)),
@@ -344,7 +344,7 @@ class _AgentTabState extends State<AgentTab> {
                   listenable: widget.model,
                   builder: (context, _) => TextButton.icon(
                     onPressed: () => widget.model.show(context),
-                    style: TextButton.styleFrom(foregroundColor: C.mintDeep),
+                    style: TextButton.styleFrom(foregroundColor: C.ink),
                     icon: Icon(
                       widget.model.ready
                           ? Icons.offline_bolt_rounded
@@ -366,13 +366,13 @@ class _AgentTabState extends State<AgentTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
             child: Material(
-              color: C.ink,
-              borderRadius: BorderRadius.circular(24),
+              color: C.panel,
+              borderRadius: BorderRadius.circular(20),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: widget.onSummary,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 10, 16),
                   child: Row(
                     children: [
                       Expanded(
@@ -381,19 +381,17 @@ class _AgentTabState extends State<AgentTab> {
                           children: [
                             const Text(
                               'Pengeluaran hari ini',
-                              style: TextStyle(
-                                color: C.card,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: TextStyle(color: C.inkSoft, fontSize: 14),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 formatRupiah(todayTotal(widget.expenses, now)),
                                 style: _title.copyWith(
-                                  fontSize: 35,
-                                  color: C.card,
+                                  fontSize: 32,
+                                  letterSpacing: -1.1,
+                                  color: C.ink,
                                 ),
                               ),
                             ),
@@ -402,15 +400,14 @@ class _AgentTabState extends State<AgentTab> {
                               'Bulan ini  ${formatRupiah(month)}',
                               style: const TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: C.orange,
+                                color: C.inkSoft,
                               ),
                             ),
                           ],
                         ),
                       ),
                       Mascot(
-                        size: 104,
+                        size: 98,
                         mood: widget.onStop != null
                             ? Mood.thinking
                             : widget.chats.isEmpty
@@ -426,21 +423,50 @@ class _AgentTabState extends State<AgentTab> {
         Expanded(
           child: widget.chats.isEmpty
               ? ListView(
-                  padding: const EdgeInsets.all(22),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                   children: [
-                    const Text(
-                      'Mau tanya atau catat?',
-                      style: TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.6,
+                    if (widget.expenses.isNotEmpty) ...[
+                      InkWell(
+                        onTap: widget.onSummary,
+                        child: const Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Transaksi terbaru',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.4,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              height: 48,
+                              child: Icon(
+                                Icons.chevron_right_rounded,
+                                color: C.inkSoft,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Ketik “kopi 18 ribu” untuk mencatat. Pakai “AI:” untuk bertanya tanpa mengubah catatan.',
-                      style: TextStyle(height: 1.45, color: C.inkSoft),
-                    ),
+                      for (final expense in widget.expenses.take(3))
+                        ExpenseRow(expense: expense),
+                    ] else ...[
+                      const Text(
+                        'Mau catat apa?',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.6,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Coba ketik “kopi 18 ribu” atau pindai struk.',
+                        style: TextStyle(height: 1.45, color: C.inkSoft),
+                      ),
+                    ],
                     if (!widget.ready)
                       Align(
                         alignment: Alignment.centerLeft,
@@ -450,23 +476,6 @@ class _AgentTabState extends State<AgentTab> {
                           label: const Text('Pilih folder untuk menyimpan'),
                         ),
                       ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (final q in [
-                          'Rekap minggu ini',
-                          'Total bulan ini',
-                          'Bagaimana cara lebih hemat?',
-                        ])
-                          ActionChip(
-                            shape: const StadiumBorder(),
-                            label: Text(q),
-                            onPressed: () => widget.onSend(q),
-                          ),
-                      ],
-                    ),
                   ],
                 )
               : ListView.builder(
@@ -504,9 +513,41 @@ class _AgentTabState extends State<AgentTab> {
                   },
                 ),
         ),
+        if (!typing && widget.chats.isEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final (icon, label, question) in const [
+                  (
+                    Icons.calendar_month_rounded,
+                    'Rekap minggu ini',
+                    'Rekap minggu ini',
+                  ),
+                  (
+                    Icons.savings_rounded,
+                    'Tips hemat',
+                    'Bagaimana cara lebih hemat?',
+                  ),
+                ])
+                  ActionChip(
+                    avatar: Icon(icon, size: 18, color: C.ink),
+                    backgroundColor: C.panel,
+                    side: BorderSide.none,
+                    shape: const StadiumBorder(),
+                    label: Text(label),
+                    onPressed: widget.onStop == null
+                        ? () => widget.onSend(question)
+                        : null,
+                  ),
+              ],
+            ),
+          ),
         Container(
-          margin: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-          padding: const EdgeInsets.all(5),
+          margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: C.panel,
             borderRadius: BorderRadius.circular(30),
@@ -526,7 +567,7 @@ class _AgentTabState extends State<AgentTab> {
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
                   decoration: const InputDecoration(
-                    hintText: 'Tanya Saku…',
+                    hintText: 'Catat atau tanya…',
                     border: InputBorder.none,
                   ),
                 ),
@@ -536,13 +577,18 @@ class _AgentTabState extends State<AgentTab> {
                 onPressed: widget.onStop == null ? widget.onScan : null,
                 icon: const Icon(Icons.document_scanner_outlined),
               ),
-              IconButton.filled(
-                tooltip: widget.onStop == null ? 'Kirim' : 'Hentikan jawaban',
-                onPressed: widget.onStop ?? _send,
-                icon: Icon(
-                  widget.onStop == null
-                      ? Icons.arrow_upward_rounded
-                      : Icons.stop_rounded,
+              ValueListenableBuilder(
+                valueListenable: input,
+                builder: (_, value, _) => IconButton.filled(
+                  tooltip: widget.onStop == null ? 'Kirim' : 'Hentikan jawaban',
+                  onPressed:
+                      widget.onStop ??
+                      (value.text.trim().isEmpty ? null : _send),
+                  icon: Icon(
+                    widget.onStop == null
+                        ? Icons.arrow_upward_rounded
+                        : Icons.stop_rounded,
+                  ),
                 ),
               ),
             ],
@@ -582,13 +628,30 @@ class SettingsTab extends StatelessWidget {
     VoidCallback onTap, [
     String? detail,
   ]) => ListTile(
-    leading: Icon(icon, color: C.ink),
+    leading: Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: C.inset,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Icon(icon, color: C.ink, size: 19),
+    ),
+    minLeadingWidth: 32,
+    horizontalTitleGap: 12,
+    minTileHeight: 54,
     title: Text(
       label,
-      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+      style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
     ),
-    subtitle: detail == null ? null : Text(detail),
-    trailing: const Icon(Icons.chevron_right_rounded),
+    subtitle: detail == null
+        ? null
+        : Text(detail, style: const TextStyle(fontSize: 13, color: C.inkSoft)),
+    trailing: const Icon(
+      Icons.chevron_right_rounded,
+      size: 18,
+      color: C.inkSoft,
+    ),
     onTap: onTap,
   );
 

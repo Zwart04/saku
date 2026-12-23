@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -392,46 +391,43 @@ class _WalletTabState extends State<WalletTab> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 15, 18, 20),
-            decoration: const BoxDecoration(
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-              gradient: LinearGradient(
-                colors: [Color(0xff126de3), Color(0xff093f9c)],
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Column(
               children: [
                 Row(
                   children: [
                     const Expanded(
                       child: Text(
-                        'Dompet Saya',
+                        'Dompet',
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 22,
-                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -1,
                         ),
                       ),
                     ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        backgroundColor: Colors.white24,
+                    if (n > 0)
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 15),
+                        ),
+                        onPressed: () => edit(),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text(
+                          'Kartu baru',
+                          style: TextStyle(fontSize: 14),
+                        ),
                       ),
-                      onPressed: () => edit(),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Kartu Baru'),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 10, 16),
                   decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(35),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Colors.white24),
+                    color: C.panel,
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     children: [
@@ -439,13 +435,14 @@ class _WalletTabState extends State<WalletTab> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Total saldo terhitung',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
+                            Text(
+                              'Total saldo · $n kartu',
+                              style: const TextStyle(
+                                color: C.inkSoft,
+                                fontSize: 14,
                               ),
                             ),
+                            const SizedBox(height: 4),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
@@ -453,9 +450,10 @@ class _WalletTabState extends State<WalletTab> {
                                     ? 'Rp ••••••••'
                                     : formatRupiah(data.total(amounts)),
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 32,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.8,
                                 ),
                               ),
                             ),
@@ -471,14 +469,7 @@ class _WalletTabState extends State<WalletTab> {
                           hidden
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        '$n Kartu',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                          size: 22,
                         ),
                       ),
                     ],
@@ -509,13 +500,14 @@ class _WalletTabState extends State<WalletTab> {
             )
           else ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(17, 22, 17, 0),
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
                   child: LayoutBuilder(
                     builder: (_, box) {
                       final h = box.maxWidth / 1.6;
+                      final step = box.maxWidth * 44 / 320;
                       return GestureDetector(
                         onVerticalDragStart: n < 2 ? null : (_) => drag = 0,
                         onVerticalDragUpdate: n < 2
@@ -534,7 +526,7 @@ class _WalletTabState extends State<WalletTab> {
                                 }
                               },
                         child: SizedBox(
-                          height: h + depth * 36,
+                          height: h + depth * step,
                           child: Stack(
                             clipBehavior: Clip.none,
                             children: [
@@ -548,7 +540,7 @@ class _WalletTabState extends State<WalletTab> {
                                   curve: Curves.easeOutCubic,
                                   left: 0,
                                   right: 0,
-                                  top: (depth - i) * 36.0,
+                                  top: (depth - i) * step,
                                   height: h,
                                   child: Builder(
                                     builder: (_) {
@@ -560,9 +552,9 @@ class _WalletTabState extends State<WalletTab> {
                                           ),
                                           boxShadow: const [
                                             BoxShadow(
-                                              blurRadius: 14,
-                                              offset: Offset(0, 4),
-                                              color: Colors.black26,
+                                              blurRadius: 8,
+                                              offset: Offset(0, 3),
+                                              color: Colors.black12,
                                             ),
                                           ],
                                         ),
@@ -619,61 +611,48 @@ class _WalletTabState extends State<WalletTab> {
                 ),
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (n > 1)
-                  IconButton(
-                    tooltip: 'Kartu sebelumnya',
-                    onPressed: () => move(-1),
-                    icon: const Icon(Icons.keyboard_arrow_up),
-                  ),
-                if (n <= 8)
-                  for (int i = 0; i < n; i++)
-                    Container(
-                      width: i == index ? 21 : 7,
-                      height: 7,
-                      margin: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: i == index ? const Color(0xff126de3) : C.line,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    )
-                else
-                  Text('${index + 1} / $n'),
-                if (n > 1)
-                  IconButton(
-                    tooltip: 'Kartu berikutnya',
-                    onPressed: () => move(1),
-                    icon: const Icon(Icons.keyboard_arrow_down),
-                  ),
-              ],
-            ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Text(
-                '${n > 1 ? 'Geser atas/bawah untuk mengganti kartu. ' : ''}Ketuk kartu depan untuk riwayat.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: C.inkSoft, fontSize: 13),
-              ),
-            ),
-            Center(
-              child: TextButton.icon(
-                onPressed: () => remove(cards[index]),
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Hapus kartu'),
-                style: TextButton.styleFrom(foregroundColor: C.danger),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Row(
+                children: [
+                  if (n > 1) ...[
+                    IconButton(
+                      tooltip: 'Kartu sebelumnya',
+                      onPressed: () => move(-1),
+                      icon: const Icon(Icons.keyboard_arrow_up),
+                    ),
+                    Text(
+                      '${index + 1}/$n',
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Kartu berikutnya',
+                      onPressed: () => move(1),
+                      icon: const Icon(Icons.keyboard_arrow_down),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: () => history(cards[index]),
+                      child: const Text('Riwayat'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: 'Hapus kartu',
+                    onPressed: () => remove(cards[index]),
+                    icon: const Icon(Icons.delete_outline, size: 21),
+                  ),
+                ],
               ),
             ),
           ],
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-            child: Text(
-              'Kartu tersimpan di HP ini per folder, bukan di bank. Menghapus data aplikasi juga menghapus kartu.',
-              style: TextStyle(fontSize: 12, color: C.inkSoft),
-              textAlign: TextAlign.center,
-            ),
-          ),
         ],
       ),
     );

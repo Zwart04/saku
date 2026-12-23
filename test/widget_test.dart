@@ -109,8 +109,20 @@ void main() {
     expect(summaries, 0);
     await tester.tap(find.text('Rp15.000'));
     expect(summaries, 1);
+    expect(find.text('Warung'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
+          )
+          .onPressed,
+      isNull,
+    );
     await tester.tap(find.text('Rekap minggu ini'));
     await tester.enterText(find.byType(TextField), ' kopi 12k ');
+    await tester.pump();
     await tester.tap(find.byTooltip('Kirim'));
     await tester.tap(find.byTooltip('Kirim'));
     expect(sent, ['Rekap minggu ini', 'kopi 12k']);
@@ -127,6 +139,7 @@ void main() {
       source: 'notification',
     );
     var accepted = 0;
+    PendingExpense? edited;
     await tester.pumpWidget(
       MaterialApp(
         theme: sakuTheme(),
@@ -137,13 +150,21 @@ void main() {
             status: '',
             onAccept: (_) => accepted++,
             onReject: (_) {},
-            onEdit: (_) {},
+            onEdit: (draft) => edited = draft,
             onAcceptAll: () => accepted++,
             onOpenSettings: () {},
           ),
         ),
       ),
     );
+    await tester.tap(find.text('Makanan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Belanja'));
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(edited?.category, 'Belanja');
+    expect(edited?.amount, 25000);
+    expect(accepted, 0);
     await tester.tap(find.textContaining('Konfirmasi semua'));
     await tester.pumpAndSettle();
     expect(accepted, 0);

@@ -93,7 +93,7 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
                 offset: Offset(0, -4 * wave - 12 * jump),
                 child: Transform.rotate(
                   angle:
-                      -.157 + math.sin(2 * math.pi * t) * (playing ? .15 : .03),
+                      -.105 + math.sin(2 * math.pi * t) * (playing ? .15 : .03),
                   child: Stack(
                     children: [
                       back,
@@ -108,8 +108,8 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
                       Transform.translate(
                         offset: Offset(thinking ? -5 : 0, thinking ? -7 : 0),
                         child: Transform.scale(
-                          scaleY: happy || t > .38 && t < .51 ? .09 : 1,
-                          alignment: Alignment.center,
+                          scaleY: happy || t > .38 && t < .51 ? .27 : 1,
+                          alignment: const Alignment(0, .087),
                           child: eyes,
                         ),
                       ),
@@ -152,40 +152,23 @@ class _Expression extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 7;
     if (!happy && (mood == Mood.listening || mood == Mood.surprised)) {
-      canvas.drawOval(const Rect.fromLTWH(129, 182, 22, 27), pen);
+      canvas.drawOval(const Rect.fromLTWH(123, 171, 18, 24), pen);
     } else {
       final smile = happy || mood == Mood.happy;
       final path = Path()
-        ..moveTo(116, 194)
+        ..moveTo(119, 177)
         ..quadraticBezierTo(
-          145,
+          132,
           smile
-              ? 233
+              ? 215
               : mood == Mood.thinking
-              ? 194
-              : 208,
-          170,
-          182,
+              ? 177
+              : 193,
+          145,
+          177,
         );
       if (!smile) pen.style = PaintingStyle.stroke;
       canvas.drawPath(path, pen);
-    }
-    pen
-      ..style = PaintingStyle.fill
-      ..color = const Color(0xffffda5e);
-    for (final point in [const Offset(81, 48), const Offset(255, 61)]) {
-      canvas.save();
-      canvas.translate(point.dx, point.dy);
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, -16)
-          ..quadraticBezierTo(1, -1, 12, 0)
-          ..quadraticBezierTo(1, 1, 0, 16)
-          ..quadraticBezierTo(-1, 1, -12, 0)
-          ..quadraticBezierTo(-1, -1, 0, -16),
-        pen,
-      );
-      canvas.restore();
     }
   }
 

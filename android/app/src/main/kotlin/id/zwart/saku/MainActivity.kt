@@ -142,6 +142,11 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, CHANNEL_APPS).setMethodCallHandler { call, result ->
             when (call.method) {
                 "list" -> result.success(listInstalledApps())
+                "label" -> try {
+                    result.success(packageManager.getApplicationInfo(call.arguments as String, 0).loadLabel(packageManager).toString())
+                } catch (_: PackageManager.NameNotFoundException) {
+                    result.success(null)
+                }
                 "notifAccess" -> result.success(notifAccessGranted())
                 "openNotifSettings" -> {
                     try {
