@@ -178,7 +178,7 @@ class AiModel extends ChangeNotifier {
               Text(
                 ready
                     ? 'Qwen3 0.6B tersedia di HP. Chat bisa digunakan tanpa internet.'
-                    : 'Unduh Qwen3 0.6B sekali dari Hugging Face (397 MB). Gunakan Wi-Fi. Setelah itu, chat berjalan offline. Catatan dan notifikasi tetap berfungsi tanpa model.',
+                    : 'Opsional untuk tanya jawab offline. Catatan, laporan dan notifikasi bisa dipakai tanpa model. Unduh Qwen3 0.6B sekali dari Hugging Face (397 MB) lewat Wi-Fi.',
               ),
               const SizedBox(height: 14),
               if (!ready && (busy || received > 0)) ...[

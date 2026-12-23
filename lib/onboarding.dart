@@ -161,14 +161,26 @@ class _OnboardingGateState extends State<OnboardingGate> {
       context,
       MaterialPageRoute(
         builder: (context) => _SetupPage(
-          action: 'Lanjutkan ke Saku',
+          action: 'Buka Saku',
           onPressed: () => Navigator.pop(context, true),
           children: [
-            const _LipatGuide('Terakhir, pilih izin yang kamu butuhkan.'),
-            const _Heading(
-              'Izin dan pintasan',
-              'Semua opsional. Kamu bisa melewati langkah ini dan mengatur izin nanti di Pengaturan.',
+            _LipatGuide(
+              _folder == null
+                  ? 'Mode jelajah. Untuk menyimpan, buka Setelan lalu pilih folder.'
+                  : 'Siap mencatat! Coba ketik “kopi 18 ribu” di Chat.',
             ),
+            const _Heading(
+              '2/2 · Izin & pintasan',
+              'Semua opsional. Ketuk Buka Saku untuk melewati langkah ini. Kamu bisa kembali lewat Setelan.',
+            ),
+            if (picked.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  '${picked.contains('*') ? 'Semua aplikasi' : '${picked.length} aplikasi dipilih'}. Aktifkan Pembaca notifikasi untuk membuat draf. Konfirmasi di tab Cek agar masuk laporan.',
+                  style: _caption(context),
+                ),
+              ),
             _Panel(
               child: NotificationControls(
                 ready: _folder != null,
@@ -208,31 +220,37 @@ class _OnboardingGateState extends State<OnboardingGate> {
     final count = _picked?.length ?? 0;
     return _SetupPage(
       back: false,
-      action: _suggestion != null
-          ? 'Mulai dengan $count aplikasi'
-          : _folder == null
-          ? 'Jelajahi tanpa folder'
-          : 'Mulai pakai Saku',
-      onPressed: _picked == null ? null : _start,
+      action: _folder == null ? 'Pilih folder' : 'Lanjut ke izin dan pintasan',
+      onPressed: _folder == null
+          ? _pickFolder
+          : _picked == null
+          ? null
+          : _start,
+      secondary: _folder == null
+          ? TextButton(
+              onPressed: _picked == null ? null : _start,
+              child: const Text('Jelajahi tanpa folder', style: _label),
+            )
+          : null,
       children: [
         _LipatGuide(
           _folder == null
-              ? 'Hai, aku Lipat! Pilih folder untuk menyimpan catatanmu.'
-              : 'Folder siap! Mau catat otomatis dari aplikasi bank?',
+              ? 'Hai, aku Lipat! Cukup pilih folder untuk mulai mencatat.'
+              : 'Folder siap! Kamu bisa lanjut tanpa mengaktifkan fitur lain.',
         ),
         const _Heading(
-          'Selamat datang di Saku',
-          'Ketik “kopi 18 ribu” di chat. Saku mencatatnya langsung di HP, tanpa internet.',
+          '1/2 · Mulai di Saku',
+          'Folder wajib untuk menyimpan catatan. Pilih folder lama atau buat folder Saku di HP. Tanpa folder, kamu hanya bisa menjelajah.',
         ),
-        const _Section('Penyimpanan'),
-        _Panel(
-          child: _choice(
-            Icons.folder_open_rounded,
-            _folder == null ? 'Pilih folder' : 'Ganti folder',
-            _folder ?? 'Buat folder lokal untuk catatanmu.',
-            _pickFolder,
+        if (_folder != null)
+          _Panel(
+            child: _choice(
+              Icons.folder_open_rounded,
+              'Ganti folder',
+              _folder!,
+              _pickFolder,
+            ),
           ),
-        ),
         const _Section('Catat otomatis · Opsional'),
         _Panel(
           child: _choice(
@@ -250,7 +268,17 @@ class _OnboardingGateState extends State<OnboardingGate> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Saku hanya memproses notifikasi aplikasi pilihanmu. Kamu bisa mengubah pilihan kapan saja di Pengaturan.',
+          'Untuk mencatat dari notifikasi bank atau dompet digital, beri izin di langkah berikutnya.',
+          style: _caption(context),
+        ),
+        const _Section('AI offline · Opsional'),
+        Text(
+          'Catatan dan laporan tidak perlu model. Untuk tanya jawab, pilih Unduh AI di Chat (397 MB, sekali saja).',
+          style: _caption(context),
+        ),
+        const _Section('Kartu · Opsional'),
+        Text(
+          'Tambah kartu di Dompet untuk memantau saldo. Tanpa kartu pun kamu bisa mencatat transaksi.',
           style: _caption(context),
         ),
       ],

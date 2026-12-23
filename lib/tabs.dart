@@ -728,16 +728,23 @@ class SettingsTab extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.only(left: 5),
-          child: Text('Pengaturan', style: _title),
+          child: Text('Setelan', style: _title),
         ),
-        group('Pencatatan otomatis', [
+        if (!ready)
+          group('Wajib untuk menyimpan catatan', [
+            rowTile(
+              Icons.folder_open_rounded,
+              'Pilih folder',
+              onFolder,
+              'Pilih folder lama atau buat folder Saku di HP.',
+            ),
+          ]),
+        group('Pencatatan otomatis · Opsional', [
           NotificationControls(
             ready: ready,
             hasApps: allApps || selected > 0,
             onGuide: onGuide,
           ),
-          if (!ready)
-            rowTile(Icons.folder_open_rounded, 'Pilih folder', onFolder),
           rowTile(
             Icons.apps_rounded,
             'Aplikasi pilihan',

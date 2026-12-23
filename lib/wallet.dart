@@ -490,7 +490,7 @@ class _WalletTabState extends State<WalletTab> {
                   const Icon(Icons.account_balance_wallet_outlined, size: 58),
                   const SizedBox(height: 16),
                   const Text(
-                    'Tambahkan bank, dompet digital, uang tunai, atau akun lainnya. Saldo awal diisi manual.',
+                    'Kartu opsional untuk memantau saldo bank, dompet digital, atau uang tunai. Isi saldo awal secara manual. Catatan dan laporan tetap bisa dipakai tanpa kartu.',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 18),

@@ -115,12 +115,46 @@ void main() {
       expect(result, isNull);
       expect(unexpected, isEmpty);
       expect(icons, isEmpty);
-      await tap(tester, 'Mulai dengan 3 aplikasi');
+      await tap(tester, 'Jelajahi tanpa folder');
+      expect(find.textContaining('Mode jelajah'), findsOneWidget);
       expect(result, isNull);
       expect(find.textContaining('Belum diizinkan'), findsOneWidget);
-      await tap(tester, 'Lanjutkan ke Saku');
+      await tap(tester, 'Buka Saku');
       expect(actions, isEmpty);
       expect(unexpected, isEmpty);
+      expect(result, unorderedEquals(detected));
+    },
+  );
+
+  testWidgets(
+    'folder bisa dibatalkan lalu dipilih tanpa unduhan, kartu atau izin',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var picked = false;
+      List<String>? result;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SakuChannel.folder,
+        (call) async => switch (call.method) {
+          'name' => 'Documents/Saku',
+          'pick' || 'ready' || 'ensure' => picked,
+          _ => throw StateError(call.method),
+        },
+      );
+      await showSetup(tester, (selection) => result = selection);
+      await tap(tester, 'Pilih folder');
+      expect(find.textContaining('Folder tidak berubah'), findsOneWidget);
+      expect(result, isNull);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      picked = true;
+      await tap(tester, 'Pilih folder');
+      await tester.scrollUntilVisible(find.text('Documents/Saku'), 120);
+      expect(find.text('Documents/Saku'), findsOneWidget);
+      await tap(tester, 'Lanjut ke izin dan pintasan');
+      expect(find.textContaining('Siap mencatat'), findsOneWidget);
+      await tap(tester, 'Buka Saku');
+      expect(actions, isEmpty);
       expect(result, unorderedEquals(detected));
     },
   );
@@ -137,7 +171,7 @@ void main() {
     await tap(tester, 'Matikan pembacaan');
     await tap(tester, 'Jelajahi tanpa folder');
     expect(find.textContaining('Pilih aplikasi untuk mulai'), findsOneWidget);
-    await tap(tester, 'Lanjutkan ke Saku');
+    await tap(tester, 'Buka Saku');
     expect(result, isEmpty);
     expect(unexpected, isEmpty);
   });
@@ -154,7 +188,7 @@ void main() {
       await tap(tester, 'com.bca');
       await tap(tester, 'Simpan pilihan (3)');
       await tap(tester, 'Jelajahi tanpa folder');
-      await tap(tester, 'Lanjutkan ke Saku');
+      await tap(tester, 'Buka Saku');
       expect(
         result,
         unorderedEquals(['other.app', 'com.gojek.gopay', 'id.dana']),
@@ -183,7 +217,7 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    await tap(tester, 'Lanjutkan ke Saku');
+    await tap(tester, 'Buka Saku');
     expect(actions, ['openNotifSettings', 'status:true']);
     expect(result, saved);
   });
@@ -219,9 +253,8 @@ void main() {
     expect(find.textContaining('belum terhubung'), findsOneWidget);
     expect(find.textContaining('Pilih folder untuk menyimpan'), findsOneWidget);
     expect(find.textContaining('Pilih aplikasi untuk mulai'), findsOneWidget);
-    await tap(tester, 'Pembaca notifikasi');
     await tap(tester, 'Pilih folder');
-    await tap(tester, 'Aplikasi pilihan');
+    await tap(tester, 'Pembaca notifikasi');
     await tap(tester, 'Aktivitas latar belakang');
     connected = unrestricted = true;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -233,15 +266,16 @@ void main() {
     expect(status, isFalse);
     await tap(tester, 'Tampilkan notifikasi tetap');
     expect(status, isTrue);
+    await tap(tester, 'Aplikasi pilihan');
     await tap(tester, 'Tambahkan widget');
     expect(find.textContaining('Tekan lama layar utama'), findsOneWidget);
     expect(actions, [
-      'guide',
       'folder',
-      'apps',
+      'guide',
       'openBatterySettings',
       'status:false',
       'status:true',
+      'apps',
       'pinWidget',
     ]);
     expect(unexpected, isEmpty);
