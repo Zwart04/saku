@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:llamadart/llamadart.dart';
 
 class LocalAi {
@@ -21,16 +20,12 @@ class LocalAi {
     await _engine?.dispose();
   }
 
-  Stream<String> answer(String question, String summary) async* {
+  Stream<String> answer(String path, String question) async* {
     _cancelled = false;
     if (_engine == null) {
-      final path = await const MethodChannel(
-        'saku/ai',
-      ).invokeMethod<String>('modelPath');
-      if (_cancelled) return;
       await LlamaLogging.configure(level: LlamaLogLevel.none);
       final engine = await LlamaEngine.load(
-        LlamaModel(ModelSource.path(path!)),
+        LlamaModel(ModelSource.path(path)),
         params: const ModelParams(
           device: ComputeDevice.cpu,
           gpuLayers: 0,
@@ -56,10 +51,10 @@ class LocalAi {
         role: LlamaChatRole.system,
         text:
             'Kamu Saku, asisten keuangan pribadi. Jawab dalam bahasa Indonesia sederhana tanpa Markdown. '
-            'Berikan satu langkah konkret yang bisa dilakukan hari ini dan alasannya. Maksimal tiga kalimat. '
-            'Contoh: Bawa bekal dari rumah agar tidak perlu membeli makan siang. '
-            'Kamu tidak bisa mencatat atau mengubah transaksi. Jangan mengarang angka. '
-            'Data pengeluaran bulan ini: $summary',
+            'Jawab inti pertanyaan dengan satu tindakan spesifik dan alasannya, maksimal dua kalimat. '
+            'Sesuaikan contoh dengan topik yang ditanyakan. Jangan mengulang jawaban. '
+            'Jika informasi kurang, tanyakan yang belum diketahui. Saldo dan gaji tidak tercatat. '
+            'Kamu tidak memiliki akses ke catatan pribadi. Jangan mengarang nominal, saldo atau transaksi.',
       ),
       ..._previous,
       user,
@@ -70,7 +65,11 @@ class LocalAi {
             .create(
               messages,
               enableThinking: false,
-              params: const GenerationParams(maxTokens: 192, temp: 0.35),
+              params: const GenerationParams(
+                maxTokens: 128,
+                temp: 0.25,
+                seed: 42,
+              ),
             )
             .textDeltas()) {
       if (_cancelled) return;

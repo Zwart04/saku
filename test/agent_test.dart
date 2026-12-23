@@ -84,6 +84,24 @@ void main() {
           contains('Rp86.500'),
         );
         expect(answer('AI: total bulan ini'), contains('Rp86.500'));
+        expect(
+          answer('AI: Bagaimana menghemat ongkos transportasi?'),
+          allOf(
+            contains('Rp12.000'),
+            contains('angkutan umum'),
+            isNot(contains('Rp58.000')),
+          ),
+        );
+        expect(
+          answer('Bagaimana cara lebih hemat saat makan siang?'),
+          allOf(contains('bekal'), contains('Rp58.000')),
+        );
+        expect(
+          answer(
+            'Saya ingin menabung tapi sering beli barang impulsif. Mulai dari mana?',
+          ),
+          contains('daftar keinginan'),
+        );
         data.add(item('Belanja', 41500));
         expect(
           answer(q),
@@ -97,6 +115,19 @@ void main() {
         expect(answer(q), contains('Belum ada pengeluaran'));
       },
     );
+    test('tidak menebak gaji atau saldo dari pengeluaran', () {
+      for (final q in [
+        'AI: Berapa sisa gaji saya?',
+        'Berapa saldoku?',
+        'Cek pemasukan',
+      ]) {
+        final reply = MoneyAgent.run(q, [], []) as AgentInfo;
+        expect(
+          reply.message,
+          allOf(contains('belum diketahui'), isNot(contains('Rp'))),
+        );
+      }
+    });
     test('nominal besar tidak meninggalkan satuan di nama transaksi', () {
       final result =
           MoneyAgent.run('pembelian 3000 juta', [], []) as AgentRecorded;
@@ -225,6 +256,32 @@ void main() {
   });
 
   group('parseNotification', () {
+    test('format lintas aplikasi, saldo, biaya dan nominal ambigu', () {
+      for (final text in [
+        'Saldo Rp100.000. Pembayaran QRIS Rp: 25.000 berhasil',
+        'Payment approved IDR 25,000.00 at STORE. Balance IDR 150,000',
+        'Transfer sukses ke Toko Rp-25.000 Biaya admin Rp2.500',
+        'Pembelian berhasil Rp\u00a025.000',
+      ]) {
+        expect(
+          MoneyAgent.parseNotification('Dompet', text)?.$1,
+          25000,
+          reason: text,
+        );
+      }
+      for (final text in [
+        'OTP123456',
+        'Security code',
+        'cancelled',
+        'Rp30.000',
+        'from Budi',
+      ]) {
+        expect(
+          MoneyAgent.parseNotification('Transfer berhasil', 'Rp25.000 $text'),
+          isNull,
+        );
+      }
+    });
     test('Jago: nominal dan nama warung dari pemberitahuan pembayaran', () {
       expect(
         MoneyAgent.parseNotification(

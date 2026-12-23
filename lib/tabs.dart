@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ai_model.dart';
 import 'charts.dart';
 import 'mascot.dart';
 import 'models.dart';
@@ -280,6 +281,7 @@ int todayTotal(List<Expense> expenses, DateTime now) {
 }
 
 class AgentTab extends StatefulWidget {
+  final AiModel model;
   final List<ChatMessage> chats;
   final List<Expense> expenses;
   final bool ready;
@@ -288,6 +290,7 @@ class AgentTab extends StatefulWidget {
   final VoidCallback onQuickAdd, onScan, onSummary, onSettings;
   const AgentTab({
     super.key,
+    required this.model,
     required this.chats,
     required this.expenses,
     required this.ready,
@@ -337,20 +340,20 @@ class _AgentTabState extends State<AgentTab> {
             child: Row(
               children: [
                 const Expanded(child: Text('Saku', style: _title)),
-                const Icon(
-                  Icons.offline_bolt_rounded,
-                  size: 16,
-                  color: C.mintDeep,
-                ),
-                const SizedBox(width: 5),
-                const Text(
-                  'AI offline',
-                  style: TextStyle(
-                    color: C.mintDeep,
-                    fontWeight: FontWeight.w600,
+                ListenableBuilder(
+                  listenable: widget.model,
+                  builder: (context, _) => TextButton.icon(
+                    onPressed: () => widget.model.show(context),
+                    style: TextButton.styleFrom(foregroundColor: C.mintDeep),
+                    icon: Icon(
+                      widget.model.ready
+                          ? Icons.offline_bolt_rounded
+                          : Icons.download_rounded,
+                      size: 17,
+                    ),
+                    label: Text(widget.model.label),
                   ),
                 ),
-                const SizedBox(width: 8),
                 IconButton.filledTonal(
                   tooltip: 'Pengaturan',
                   onPressed: widget.onSettings,
@@ -363,13 +366,13 @@ class _AgentTabState extends State<AgentTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
             child: Material(
-              color: C.panel,
+              color: C.ink,
               borderRadius: BorderRadius.circular(24),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: widget.onSummary,
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
                   child: Row(
                     children: [
                       Expanded(
@@ -379,8 +382,8 @@ class _AgentTabState extends State<AgentTab> {
                             const Text(
                               'Pengeluaran hari ini',
                               style: TextStyle(
-                                color: C.inkSoft,
-                                fontWeight: FontWeight.w500,
+                                color: C.card,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -388,7 +391,10 @@ class _AgentTabState extends State<AgentTab> {
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 formatRupiah(todayTotal(widget.expenses, now)),
-                                style: _title.copyWith(fontSize: 35),
+                                style: _title.copyWith(
+                                  fontSize: 35,
+                                  color: C.card,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -396,13 +402,21 @@ class _AgentTabState extends State<AgentTab> {
                               'Bulan ini  ${formatRupiah(month)}',
                               style: const TextStyle(
                                 fontSize: 13,
-                                color: C.inkSoft,
+                                fontWeight: FontWeight.w600,
+                                color: C.orange,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Mascot(size: 88, mood: Mood.happy),
+                      Mascot(
+                        size: 104,
+                        mood: widget.onStop != null
+                            ? Mood.thinking
+                            : widget.chats.isEmpty
+                            ? Mood.idle
+                            : Mood.happy,
+                      ),
                     ],
                   ),
                 ),
@@ -540,14 +554,17 @@ class _AgentTabState extends State<AgentTab> {
 }
 
 class SettingsTab extends StatelessWidget {
-  final bool ready, autoAdd, notifOk;
+  final AiModel model;
+  final bool ready, autoAdd, notifOk, allApps;
   final int selected;
   final ValueChanged<bool> onAutoAdd;
   final VoidCallback onGuide, onApps, onTest, onFolder, onReload, onExport;
   const SettingsTab({
     super.key,
+    required this.model,
     required this.ready,
     required this.autoAdd,
+    required this.allApps,
     required this.notifOk,
     required this.selected,
     required this.onAutoAdd,
@@ -619,22 +636,39 @@ class SettingsTab extends StatelessWidget {
           Icons.apps_rounded,
           'Aplikasi pilihan',
           onApps,
-          selected == 0
+          allApps
+              ? 'Semua aplikasi · hanya draf'
+              : selected == 0
               ? 'Tidak ada yang dibaca'
               : '$selected aplikasi dipilih',
         ),
         SwitchListTile(
           title: const Text('Catat tanpa konfirmasi'),
-          subtitle: const Text('Jika mati, periksa draf di tab Cek.'),
+          subtitle: Text(
+            allApps
+                ? 'Pilih aplikasi tertentu untuk mengaktifkan.'
+                : 'Jika mati, periksa draf di tab Cek.',
+          ),
           activeTrackColor: C.green,
-          value: autoAdd,
-          onChanged: autoAdd || (notifOk && selected > 0 && ready)
+          value: !allApps && autoAdd,
+          onChanged: !allApps && (autoAdd || (notifOk && selected > 0 && ready))
               ? onAutoAdd
               : null,
         ),
         _row(Icons.science_outlined, 'Uji notifikasi', onTest),
       ]),
       _group('Data di perangkat', [
+        ListenableBuilder(
+          listenable: model,
+          builder: (context, _) => _row(
+            Icons.offline_bolt_outlined,
+            model.label,
+            () => model.show(context),
+            model.ready
+                ? 'Qwen3 0.6B · Tersedia di HP'
+                : 'Qwen3 0.6B · Unduhan opsional 397 MB',
+          ),
+        ),
         _row(
           Icons.folder_open_rounded,
           ready ? 'Ganti folder' : 'Pilih folder',

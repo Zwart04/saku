@@ -3,22 +3,16 @@ import 'package:flutter/material.dart';
 class C {
   static const Color cream = Colors.white;
   static const Color card = Colors.white;
-  static const Color panel = Color(0xFFF5F5F6);
+  static const Color panel = Color(0xFFF0F1F3);
   static const Color ink = Colors.black;
-  static const Color inkSoft = Color(0xFF69696F);
-  static const Color line = Color(0xFFE6E6E9);
+  static const Color inkSoft = Color(0xFF393940);
+  static const Color line = Color(0xFFCCCDD3);
   static const Color green = Color(0xFF34C759);
   static const Color danger = Color(0xFFB94338);
   static const Color warmDeep = ink;
 
-  // Warna ilustrasi Pari Saku.
-  static const Color petrol = Color(0xFF103D40);
-  static const Color warm = Color(0xFFD5F58A);
-  static const Color mint = Color(0xFF60C9AA);
-  static const Color mintDeep = Color(0xFF006D64);
-  static const Color rose = Color(0xFFFFA797);
-  static const Color mascotBody = mintDeep;
-  static const Color mascotLine = petrol;
+  static const Color orange = Color(0xFFFF8A16);
+  static const Color mintDeep = Color(0xFF00594F);
 
   static const List<Color> palette = <Color>[
     Color(0xFFFF8A21),
@@ -32,15 +26,15 @@ class C {
   ];
 
   static (Color, IconData) category(String name) => switch (name) {
-        'Makanan' => (palette[0], Icons.restaurant_rounded),
-        'Transportasi' => (palette[1], Icons.directions_car_rounded),
-        'Belanja' => (palette[2], Icons.shopping_bag_rounded),
-        'Tagihan' => (palette[3], Icons.receipt_long_rounded),
-        'Hiburan' => (palette[4], Icons.movie_rounded),
-        'Kesehatan' => (palette[5], Icons.favorite_rounded),
-        'Pendidikan' => (palette[6], Icons.school_rounded),
-        _ => (palette[7], Icons.more_horiz_rounded),
-      };
+    'Makanan' => (palette[0], Icons.restaurant_rounded),
+    'Transportasi' => (palette[1], Icons.directions_car_rounded),
+    'Belanja' => (palette[2], Icons.shopping_bag_rounded),
+    'Tagihan' => (palette[3], Icons.receipt_long_rounded),
+    'Hiburan' => (palette[4], Icons.movie_rounded),
+    'Kesehatan' => (palette[5], Icons.favorite_rounded),
+    'Pendidikan' => (palette[6], Icons.school_rounded),
+    _ => (palette[7], Icons.more_horiz_rounded),
+  };
 }
 
 class CategoryBadge extends StatelessWidget {
@@ -85,8 +79,11 @@ ThemeData sakuTheme() {
     scaffoldBackgroundColor: C.cream,
     fontFamilyFallback: const ['Roboto', 'sans-serif'],
     dividerColor: C.line,
-    dividerTheme:
-        const DividerThemeData(color: C.line, thickness: 0.5, space: 1),
+    dividerTheme: const DividerThemeData(
+      color: C.line,
+      thickness: 0.5,
+      space: 1,
+    ),
     switchTheme: SwitchThemeData(
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -114,7 +111,8 @@ ThemeData sakuTheme() {
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(20))),
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+      ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: C.card,
@@ -136,11 +134,13 @@ ThemeData sakuTheme() {
       backgroundColor: C.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      indicatorColor: C.panel,
+      indicatorColor: C.orange,
       height: 70,
-      iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? C.ink : C.inkSoft,
-          )),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? C.ink : C.inkSoft,
+        ),
+      ),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(

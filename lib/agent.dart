@@ -276,6 +276,17 @@ class MoneyAgent {
     final command = normalize(commandRaw);
     if (command.isEmpty) return AgentInfo(helpText());
     final query = command.replaceFirst(RegExp(r'^ai:\s*'), '');
+    if (RegExp(
+          r'\b(?:gaji|saldo|pemasukan|penghasilan|pendapatan|sisa uang)(?:ku)?\b',
+        ).hasMatch(query) &&
+        RegExp(
+          r'\b(?:berapa|sisa|total|jumlah|cek|tampilkan)\b',
+        ).hasMatch(query) &&
+        parseAmountOf(query) == null) {
+      return AgentInfo(
+        'Saku hanya mencatat pengeluaran. Saldo dan penghasilanmu belum diketahui. Berapa saldo awal dan pemasukanmu untuk periode ini?',
+      );
+    }
     final asksForData =
         (_spending.hasMatch(query) &&
             (_ranking.hasMatch(query) || _totals.hasMatch(query))) ||
@@ -286,6 +297,46 @@ class MoneyAgent {
         !_currency.hasMatch(query) &&
         !_withUnit.hasMatch(query)) {
       return buildSummary(query, expenses);
+    }
+    if (RegExp(
+          r'\b(?:hemat|menghemat|menabung|nabung|impulsif|boros)\b',
+        ).hasMatch(query) &&
+        !query.startsWith('catat ') &&
+        parseAmountOf(query) == null &&
+        !RegExp(r'\b(?:jangan|tidak|bukan|kenapa|mengapa)\b').hasMatch(query)) {
+      final category = query.contains('impulsif')
+          ? 'Belanja'
+          : guessCategoryAndMerchant(query).$1;
+      final tip = switch (category) {
+        'Makanan' =>
+          'Coba bawa bekal dan air minum besok. Bandingkan biaya bahan per porsi dengan harga makan di luar.',
+        'Transportasi' =>
+          'Bandingkan ongkos satu perjalanan dengan angkutan umum dan ojek, termasuk biaya ke halte. Pilih rute yang lebih murah jika waktu dan keamanannya sesuai.',
+        'Belanja' =>
+          'Pindahkan barang yang tidak mendesak ke daftar keinginan. Besok, cek lagi apakah kamu masih membutuhkannya sebelum membayar.',
+        'Tagihan' =>
+          'Periksa tagihan berulang bulan ini. Matikan perpanjangan otomatis untuk layanan yang sudah tidak dipakai.',
+        'Hiburan' =>
+          'Tetapkan batas belanja hiburan sebelum akhir pekan dan pilih satu kegiatan gratis sebagai pengganti.',
+        _ => null,
+      };
+      if (tip != null) {
+        final now = DateTime.now();
+        final start = DateTime(now.year, now.month).millisecondsSinceEpoch;
+        final total = expenses
+            .where(
+              (e) =>
+                  e.category == category &&
+                  e.timestamp >= start &&
+                  e.timestamp <= now.millisecondsSinceEpoch,
+            )
+            .fold<int>(0, (sum, e) => sum + e.amount);
+        return AgentInfo(
+          total == 0
+              ? tip
+              : '$category bulan ini: ${formatRupiah(total)}.\n$tip',
+        );
+      }
     }
     if (command.startsWith('ai:') ||
         RegExp(
@@ -816,7 +867,7 @@ class MoneyAgent {
     r'\b(?:pembayaran|pembelian|bayar|belanja|qris|payment|purchase|debit|transfer|kirim uang|kartu kredit|transaksi di)\b',
   );
   static final _success = RegExp(
-    r'\b(?:berhasil|sukses|selesai|lunas|successful|completed)\b',
+    r'\b(?:berhasil|sukses|selesai|lunas|success(?:ful(?:ly)?)?|completed|approved)\b',
   );
   static final _merchantTransaction = RegExp(
     r'\btransaksi\b.*\b(?:di|merchant)\b',
@@ -827,16 +878,24 @@ class MoneyAgent {
   static final _from = RegExp(r'\bdari\b');
   static final _to = RegExp(r'\b(?:ke|kepada|keluar|dideb[ei]t)\b');
   static final _notPrice = RegExp(
-    r'\b(?:saldo(?: akhir| tersisa| anda)?|sisa|limit|biaya(?: admin)?|diskon)\s*[:=]?\s*$',
+    r'\b(?:saldo(?: akhir| tersisa| anda)?|sisa|limit|biaya(?: admin)?|diskon|balance|fee)\s*[:=]?\s*$',
   );
   static final _destination = RegExp(
     r'\b(?:ke(?:pada)?|di|merchant|at)(?:\s*:\s*|\s+)([^,;!\n]{1,60}?)(?=\s+(?:sebesar|senilai|sejumlah|nominal|total|rp\.?(?=\s*\d)|idr|pada|tanggal|tgl|via|dengan|dari|telah|sudah|berhasil|sukses|ref|saldo|no|jam)(?![a-z])|[.,;!\n]|$)',
     caseSensitive: false,
   );
 
+  static final _currencySeparator = RegExp(r'\b(rp\.?|idr)\s*[:\-]\s*(?=\d)');
+  static final _unsafe = RegExp(
+    r'\b(?:otp|pin|cvv|cvc)\d|\b(?:security code|not successful|unsuccessful|cancelled|canceled|rejected|reversed|payment request|request for payment|dana masuk|uang diterima|from)\b',
+  );
+
   static (int, String)? parseNotification(String title, String text) {
     final message = '$title\n$text';
-    final normalized = normalize(message);
+    final normalized = normalize(
+      message,
+    ).replaceAllMapped(_currencySeparator, (m) => '${m[1]} ');
+    if (_unsafe.hasMatch(normalized)) return null;
     if (_ignore.hasMatch(normalized)) return null;
     if (!_outgoing.hasMatch(normalized)) {
       if (!_success.hasMatch(normalized)) return null;
@@ -849,11 +908,14 @@ class MoneyAgent {
         _from.hasMatch(normalized) &&
         !_to.hasMatch(normalized))
       return null;
-    final match = _currency.firstMatch(normalized);
-    if (match == null) return null;
-    final before = normalized.substring(0, match.start);
-    if (_notPrice.hasMatch(before)) return null;
-    final amount = _rupiah(match);
+    RegExpMatch? price;
+    for (final match in _currency.allMatches(normalized)) {
+      if (_notPrice.hasMatch(normalized.substring(0, match.start))) continue;
+      if (price != null && _rupiah(price) != _rupiah(match)) return null;
+      price = match;
+    }
+    if (price == null) return null;
+    final amount = _rupiah(price);
     if (amount == null) return null;
     final destination = _destination.firstMatch(message)?[1]?.trim();
     final fallback = title.replaceAll(_currency, '').trim();

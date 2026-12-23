@@ -40,8 +40,6 @@ jobs:
       - name: flutter analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - run: bash tool/model.sh
-
       - name: Build test APK
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: flutter build apk --debug --target-platform android-arm64

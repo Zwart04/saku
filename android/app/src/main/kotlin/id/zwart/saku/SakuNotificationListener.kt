@@ -11,15 +11,18 @@ class SakuNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
         val test = pkg == packageName && sbn.id == MainActivity.TEST_ID
-        if (!test && (pkg == packageName ||
-            pkg !in prefs.getStringSet(MainActivity.KEY_WHITELIST, null).orEmpty())) return
+        val allowed = prefs.getStringSet(MainActivity.KEY_WHITELIST, null).orEmpty()
+        if (!test && (pkg == packageName || ("*" !in allowed && pkg !in allowed))) return
         val notification = sbn.notification ?: return
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val extras = notification.extras ?: return
         fun field(key: String) = extras.getCharSequence(key)?.toString().orEmpty().trim()
         val title = field(Notification.EXTRA_TITLE)
         val short = field(Notification.EXTRA_TEXT)
-        val big = field(Notification.EXTRA_BIG_TEXT)
+        val big = field(Notification.EXTRA_BIG_TEXT).ifEmpty {
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull()?.toString().orEmpty()
+        }
+        if (title.length > 256 || short.length > 2048 || big.length > 2048) return
         val sub = field(Notification.EXTRA_SUB_TEXT)
         if (sensitive.containsMatchIn(title) || sensitive.containsMatchIn(short) ||
             sensitive.containsMatchIn(big) || sensitive.containsMatchIn(sub)) return
@@ -40,9 +43,9 @@ class SakuNotificationListener : NotificationListenerService() {
     }
 
     companion object {
-        private val currency = Regex("""\b(?:rp\.?|idr)\s*\d""", RegexOption.IGNORE_CASE)
+        private val currency = Regex("""\b(?:rp\.?|idr)[\s\p{Zs}:\-]*\d""", RegexOption.IGNORE_CASE)
         private val sensitive = Regex(
-            """\b(?:otp|pin|cvv|cvc|password|passcode|one[ -]?time|verification code|kode (?:akses|rahasia|verifikasi|keamanan|autentikasi)|jangan (?:pernah )?(?:bagikan|berikan))\b""",
+            """\b(?:otp|pin|cvv|cvc|password|passcode|one[ -]?time|verification code|security code|kode (?:akses|rahasia|verifikasi|keamanan|autentikasi)|jangan (?:pernah )?(?:bagikan|berikan))(?!\p{L})""",
             RegexOption.IGNORE_CASE
         )
     }
@@ -65,7 +68,7 @@ object SakuNotifBridge {
     }
 
     fun keepOnly(allowed: Set<String>) {
-        buffer.removeAll { it["package"] as String !in allowed }
+        if ("*" !in allowed) buffer.removeAll { it["package"] as String !in allowed }
     }
 
     fun listen(events: EventChannel.EventSink?) {

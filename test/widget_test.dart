@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saku/models.dart';
 import 'package:saku/agent.dart';
+import 'package:saku/ai_model.dart';
 import 'package:saku/ocr.dart';
 import 'package:saku/quick_add.dart';
 import 'package:saku/review.dart';
@@ -75,11 +76,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final sent = <String>[];
+    var summaries = 0;
     await tester.pumpWidget(
       MaterialApp(
         theme: sakuTheme(),
         home: Scaffold(
           body: AgentTab(
+            model: AiModel(),
             chats: const [],
             expenses: [
               Expense.create(
@@ -94,13 +97,18 @@ void main() {
             onSend: sent.add,
             onQuickAdd: () {},
             onSettings: () {},
-            onSummary: () {},
+            onSummary: () => summaries++,
             onScan: () {},
           ),
         ),
       ),
     );
     expect(find.text('Rp15.000'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Sapa Lipat'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(summaries, 0);
+    await tester.tap(find.text('Rp15.000'));
+    expect(summaries, 1);
     await tester.tap(find.text('Rekap minggu ini'));
     await tester.enterText(find.byType(TextField), ' kopi 12k ');
     await tester.tap(find.byTooltip('Kirim'));

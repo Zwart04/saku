@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'agent.dart';
+import 'ai_model.dart';
 import 'local_ai.dart';
 import 'models.dart';
 import 'ocr.dart';
@@ -34,7 +34,8 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
   List<PendingExpense> pendings = [];
   List<CardDef> cards = [];
   final chats = <ChatMessage>[];
-  final ai = LocalAi();
+  var ai = LocalAi();
+  final model = AiModel();
   bool answering = false;
   final voice = VoiceHelper();
   StreamSubscription<Object?>? notifications;
@@ -46,6 +47,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(model.init());
     _init();
   }
 
@@ -53,13 +55,29 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     notifications?.cancel();
+    model.dispose();
     unawaited(ai.dispose());
     voice.dispose();
     super.dispose();
   }
 
   @override
+  void didHaveMemoryPressure() {
+    if (answering) {
+      ai.stop();
+    } else {
+      _releaseAi();
+    }
+  }
+
+  void _releaseAi() {
+    unawaited(ai.dispose());
+    ai = LocalAi();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && !answering) _releaseAi();
     if (state == AppLifecycleState.resumed) {
       _refreshAccess();
       if (ready) SakuChannel.updateWidget(todayTotal(expenses, DateTime.now()));
@@ -128,7 +146,12 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     final pkg = raw['package'];
     final stamp = raw['timestamp'];
     final key = raw['key'];
-    if (stamp is! int || key is! String || !packages.contains(pkg)) return;
+    final all = packages.contains('*');
+    if (stamp is! int ||
+        key is! String ||
+        pkg is! String ||
+        (!all && !packages.contains(pkg)))
+      return;
     final title = raw['title']?.toString() ?? '';
     final text = raw['text']?.toString() ?? '';
     final parsed = MoneyAgent.parseNotification(title, text);
@@ -143,7 +166,8 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
       MoneyAgent.guessNotifCategory('$merchant $title $text'),
     );
     final note = 'Dari $pkg';
-    final saved = autoAdd
+    final direct = autoAdd && !all;
+    final saved = direct
         ? await widget.repo.add(
             Expense(
               id: id,
@@ -169,7 +193,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     if (!saved) return _notice(saveError);
     await _reload();
     _notice(
-      autoAdd
+      direct
           ? '${formatRupiah(amount)} tercatat.'
           : 'Ada transaksi baru di Perlu dicek.',
     );
@@ -191,7 +215,25 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
       );
       return;
     }
-    final summary = MoneyAgent.buildSummary('bulan ini', expenses);
+    if (!model.ready) {
+      answering = true;
+      await model.show(context);
+      if (!mounted) return;
+      answering = false;
+      if (!model.ready) {
+        setState(
+          () => chats.add(
+            ChatMessage(
+              true,
+              model.busy
+                  ? 'Unduhan berjalan. Kirim ulang pertanyaan setelah AI siap.'
+                  : 'Unduh AI untuk saran. Catat dan rekap tetap bisa digunakan.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
     final index = chats.length;
     setState(() {
       answering = true;
@@ -199,26 +241,30 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     });
     final reply = StringBuffer();
     try {
-      await for (final part in ai.answer(question, summary.message)) {
+      final refresh = Stopwatch();
+      ChatMessage response() => ChatMessage(
+        true,
+        'AI offline · ${reply.toString().trimLeft().replaceAll('**', '')}',
+      );
+      await for (final part in ai.answer(model.path!, question)) {
         if (!mounted) return;
         reply.write(part);
-        setState(
-          () => chats[index] = ChatMessage(
-            true,
-            'AI offline · ${reply.toString().trimLeft().replaceAll('**', '')}',
-          ),
-        );
+        if (refresh.isRunning && refresh.elapsedMilliseconds < 180) continue;
+        setState(() => chats[index] = response());
+        refresh
+          ..reset()
+          ..start();
       }
-      if (mounted && reply.isEmpty) {
-        chats[index] = const ChatMessage(true, 'Tidak ada jawaban. Coba lagi.');
+      if (mounted) {
+        chats[index] = reply.isEmpty
+            ? const ChatMessage(true, 'Tidak ada jawaban. Coba lagi.')
+            : response();
       }
     } catch (error) {
       if (mounted) {
-        chats[index] = ChatMessage(
+        chats[index] = const ChatMessage(
           true,
-          error is PlatformException
-              ? 'Model belum bisa disiapkan. Pastikan tersedia 400 MB ruang kosong.'
-              : 'AI offline tidak bisa menjawab. Coba lagi dengan pertanyaan lebih pendek.',
+          'AI offline tidak bisa menjawab. Coba lagi dengan pertanyaan lebih pendek.',
         );
       }
     } finally {
@@ -229,6 +275,9 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
           }
           answering = false;
         });
+        if (ai.cancelled ||
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused)
+          _releaseAi();
       }
     }
   }
@@ -313,6 +362,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
         bottom: false,
         child: switch (tab) {
           0 => AgentTab(
+            model: model,
             chats: chats,
             expenses: expenses,
             ready: ready,
@@ -352,9 +402,11 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
             }),
           ),
           _ => SettingsTab(
+            model: model,
             ready: ready,
             notifOk: notifOk,
             selected: packages.length,
+            allApps: packages.contains('*'),
             autoAdd: autoAdd,
             onGuide: _guide,
             onApps: _chooseApps,

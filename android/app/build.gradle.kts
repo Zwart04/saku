@@ -8,7 +8,8 @@ android {
     namespace = "id.zwart.saku"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
-    androidResources.noCompress += "gguf"
+    packaging.jniLibs.useLegacyPackaging = true
+    androidResources.ignoreAssetsPattern = "*.gguf:*.part"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

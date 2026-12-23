@@ -2,12 +2,12 @@
 
 Asisten pengeluaran Android. Ketik `kopi 18 ribu, ojek 12k`, `rekap minggu ini`, atau `ubah grafik jadi pie`. Perintah dan perhitungan dijalankan langsung tanpa model. Awali dengan `AI:` untuk memastikan pesan hanya menjadi pertanyaan, misalnya `AI: bagaimana mengatur uang makan 500 ribu?`.
 
-Chat memakai [Qwen3 0.6B versi Q4_K_M dari Unsloth](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) (Apache 2.0) lewat llama.cpp di CPU. Model disertakan dalam APK. Sisakan 400 MB setelah instalasi untuk salinan privat saat pertanyaan pertama. Tidak perlu akun atau internet. Model menerima ringkasan bulan ini dan satu percakapan AI sebelumnya di memori, bukan akses tulis ke catatan. Jawaban dapat keliru; cek angka di Laporan. Ketuk tombol berhenti untuk membatalkan jawaban.
+Chat memakai [Qwen3 0.6B versi Q4_K_M dari Unsloth](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) (Apache 2.0) lewat llama.cpp di CPU. Pilih **Unduh AI** untuk mengunduh 397 MB sekali lewat internet. Sisakan 405 MB. Unduhan bisa dijeda dan dilanjutkan; setelah verifikasi SHA-256, chat berjalan offline. Model privat versi 1.3 bisa dipakai kembali. Rekap dan saran kategori dihitung dari catatan. Model hanya menerima pertanyaan dan satu percakapan AI sebelumnya selama masih di memori, tanpa akses ke catatan. Jawaban dapat keliru; cek angka di Laporan. Ketuk tombol berhenti untuk membatalkan jawaban.
 
 ## Mulai
 
 1. Pilih folder lokal yang bisa ditulis. File JSON di folder tersebut tidak dienkripsi. Jangan izinkan dua aplikasi menulis ke folder yang sama.
-2. Di **Setelan → Aplikasi pilihan**, pilih aplikasi bank atau dompet digital. Pilihan kosong berarti tidak ada notifikasi yang dibaca.
+2. Di **Setelan → Aplikasi pilihan**, pilih aplikasi bank atau dompet digital. Pilihan kosong berarti tidak ada notifikasi yang dibaca. **Semua aplikasi** juga memeriksa pesan pribadi dan aplikasi baru, selalu sebagai draf. Hanya notifikasi pengeluaran dengan nominal Rp atau IDR yang terbaca Android dan dikenali yang diproses. Format tersembunyi atau ambigu dapat terlewat.
 3. Buka **Pembaca notifikasi** dan berikan izin Android bila ingin menggunakan fitur ini. Gunakan **Uji notifikasi** untuk memeriksa akses. Simulasi tidak menambah pengeluaran.
 4. Buka **Cek**, koreksi nama atau kategori, lalu konfirmasi atau abaikan. Hanya transaksi yang dikonfirmasi masuk ringkasan, kecuali jika **Catat tanpa konfirmasi** diaktifkan. Android dapat membatasi layanan di latar belakang; periksa mutasi untuk memastikan tidak ada transaksi terlewat.
 
@@ -19,4 +19,4 @@ Tombol tambah membuka catatan cepat dan input suara. Pengenalan suara mengikuti 
 
 `id.zwart.saku.local` bisa dipasang berdampingan dengan versi lama. Kunci versi lama pernah tersedia publik dan tidak boleh digunakan lagi. Cadangkan data sebelum pindah. Gunakan salinan folder lama bila ingin membawa riwayat ke versi baru.
 
-Gunakan Flutter 3.50.4, Android SDK dan JDK 17. Jalankan `flutter pub get`, `bash tool/model.sh` (unduh dan verifikasi model serta lisensi saat build), `flutter test`, `flutter analyze --no-fatal-infos` dan `flutter build apk --debug --target-platform android-arm64`. Untuk `flutter build apk --release --target-platform android-arm64 --split-per-abi`, tetapkan `SAKU_KEYSTORE` ke jalur absolut keystore privat dengan alias `saku` dan `SAKU_STORE_PASSWORD` ke kata sandi keystore sekaligus kunci. Jangan simpan keduanya di Git.
+Gunakan Flutter 3.50.4, Android SDK dan JDK 17. Jalankan `flutter pub get`, `flutter test`, `flutter analyze --no-fatal-infos` dan `flutter build apk --debug --target-platform android-arm64`. Untuk `flutter build apk --release --target-platform android-arm64 --split-per-abi`, tetapkan `SAKU_KEYSTORE` ke jalur absolut keystore privat dengan alias `saku` dan `SAKU_STORE_PASSWORD` ke kata sandi keystore sekaligus kunci. Jangan simpan keduanya di Git.
