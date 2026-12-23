@@ -16,6 +16,7 @@ import 'saku_channel.dart';
 import 'store.dart';
 import 'tabs.dart';
 import 'voice.dart';
+import 'wallet.dart';
 
 class SakuRoot extends StatefulWidget {
   final SakuStore store;
@@ -371,7 +372,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
             onQuickAdd: _showQuickAdd,
             onScan: _openScan,
             onSummary: () => setState(() => tab = 1),
-            onSettings: () => setState(() => tab = 3),
+            onSettings: () => setState(() => tab = 4),
           ),
           1 => DashboardTab(
             expenses: expenses,
@@ -386,7 +387,12 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
               );
             },
           ),
-          2 => ConfirmTab(
+          2 => WalletTab(
+            expenses: expenses,
+            ready: ready,
+            onSettings: () => setState(() => tab = 4),
+          ),
+          3 => ConfirmTab(
             pendings: drafts,
             notifOk: notifOk,
             status: '',
@@ -452,6 +458,11 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
                 const NavigationDestination(
                   icon: Icon(Icons.bar_chart_rounded),
                   label: 'Laporan',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.account_balance_wallet_outlined),
+                  selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+                  label: 'Dompet',
                 ),
                 NavigationDestination(
                   icon: Badge.count(

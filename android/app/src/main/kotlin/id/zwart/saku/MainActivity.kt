@@ -8,6 +8,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.AtomicFile
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.security.MessageDigest
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
@@ -54,6 +60,51 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, "saku/wallet", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
+            try {
+                if (call.method == "icon") {
+                    val icon = packageManager.getApplicationIcon(call.arguments as String)
+                    val bitmap = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+                    icon.setBounds(0, 0, 144, 144)
+                    icon.draw(Canvas(bitmap))
+                    val bytes = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)
+                    result.success(bytes.toByteArray())
+                } else {
+                    val tree = treeUri() ?: throw IOException("Pilih folder data")
+                    val key = MessageDigest.getInstance("SHA-256").digest(tree.toString().toByteArray())
+                        .joinToString("") { "%02x".format(it) }
+                    if (call.method == "folder") {
+                        result.success(key)
+                        return@setMethodCallHandler
+                    }
+                    if (call.argument<String>("folder") != key) throw IOException("Folder berubah")
+                    val file = AtomicFile(File(noBackupFilesDir, "wallet-$key.json"))
+                    when (call.method) {
+                        "read" -> result.success(if (file.baseFile.exists() || File("${file.baseFile}.bak").exists())
+                            file.readFully().toString(Charsets.UTF_8) else "{}")
+                        "write" -> {
+                            val stream = file.startWrite()
+                            try {
+                                stream.write(call.argument<String>("content")!!.toByteArray())
+                                file.finishWrite(stream)
+                            } catch (e: IOException) {
+                                file.failWrite(stream)
+                                throw e
+                            }
+                            result.success(true)
+                        }
+                        else -> result.notImplemented()
+                    }
+                }
+            } catch (_: PackageManager.NameNotFoundException) {
+                result.success(null)
+            } catch (_: IOException) {
+                result.error("wallet_io", "Dompet tidak bisa diakses", null)
+            }
+        }
 
         MethodChannel(messenger, "saku/ai").setMethodCallHandler { call, result ->
             when (call.method) {

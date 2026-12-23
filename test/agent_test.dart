@@ -85,6 +85,14 @@ void main() {
         );
         expect(answer('AI: total bulan ini'), contains('Rp86.500'));
         expect(
+          answer('AI: Bagaimana cara menabung secara rutin?'),
+          allOf(contains('transfer otomatis'), isNot(contains('Rp'))),
+        );
+        expect(
+          answer('Apa itu dana darurat?'),
+          allOf(contains('mendesak'), isNot(contains('Rp'))),
+        );
+        expect(
           answer('AI: Bagaimana menghemat ongkos transportasi?'),
           allOf(
             contains('Rp12.000'),

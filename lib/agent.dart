@@ -298,6 +298,14 @@ class MoneyAgent {
         !_withUnit.hasMatch(query)) {
       return buildSummary(query, expenses);
     }
+    if (query.contains('dana darurat') &&
+        RegExp(
+          r'^(?:apa (?:itu|arti|fungsi)|jelaskan|pengertian)\b',
+        ).hasMatch(query)) {
+      return AgentInfo(
+        'Dana darurat adalah uang yang disisihkan untuk kebutuhan mendesak di luar rencana, seperti biaya perawatan atau kehilangan penghasilan. Simpan terpisah dari uang belanja di tempat yang mudah dicairkan.',
+      );
+    }
     if (RegExp(
           r'\b(?:hemat|menghemat|menabung|nabung|impulsif|boros)\b',
         ).hasMatch(query) &&
@@ -318,9 +326,15 @@ class MoneyAgent {
           'Periksa tagihan berulang bulan ini. Matikan perpanjangan otomatis untuk layanan yang sudah tidak dipakai.',
         'Hiburan' =>
           'Tetapkan batas belanja hiburan sebelum akhir pekan dan pilih satu kegiatan gratis sebagai pengganti.',
+        _ when RegExp(r'\b(?:menabung|nabung)\b').hasMatch(query) =>
+          'Saat menerima penghasilan, sisihkan dulu biaya kebutuhan pokok dan tagihan. Dari sisanya, atur transfer otomatis ke rekening tabungan pada hari gajian agar tidak terpakai untuk belanja.',
         _ => null,
       };
       if (tip != null) {
+        if (category == 'Lainnya' ||
+            category == 'Pendidikan' ||
+            category == 'Kesehatan')
+          return AgentInfo(tip);
         final now = DateTime.now();
         final start = DateTime(now.year, now.month).millisecondsSinceEpoch;
         final total = expenses

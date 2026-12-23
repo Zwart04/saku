@@ -15,6 +15,12 @@ Tombol tambah membuka catatan cepat dan input suara. Pengenalan suara mengikuti 
 
 **Ekspor CSV** memperbarui `money_agent_export.csv` di folder data. Salin berkas lama terlebih dahulu jika ingin menyimpan versi sebelumnya.
 
+## Dompet
+
+Pilih folder data lalu buka **Dompet → Kartu Baru**. Isi saldo saat ini, bukan nomor rekening lengkap. Gunakan saldo negatif untuk utang. Pilih aplikasi terpasang untuk memakai ikonnya atau pilih logo dan latar sendiri. Jangan gunakan foto kartu yang memuat nomor lengkap, CVV atau PIN. Gambar dan saldo tersimpan privat di HP, terpisah per folder; tidak ikut ekspor CSV dan hilang jika data aplikasi dihapus.
+
+Saldo bukan hasil koneksi ke bank. Izinkan pembacaan aplikasi terkait di **Setelan**. Pengeluaran yang sudah tercatat dari aplikasi itu mengurangi saldo sejak saldo diatur. Satu aplikasi hanya terhubung otomatis ke satu kartu. Geser tumpukan atau ketuk kartu belakang untuk memilih. Ketuk kartu depan untuk melihat riwayat, menautkan pengeluaran manual, atau melepas tautan. Transaksi lebih lama hanya tampil di riwayat. Nonaktifkan perhitungan kartu untuk mengecualikannya dari total.
+
 ## Instalasi dan build
 
 `id.zwart.saku.local` bisa dipasang berdampingan dengan versi lama. Kunci versi lama pernah tersedia publik dan tidak boleh digunakan lagi. Cadangkan data sebelum pindah. Gunakan salinan folder lama bila ingin membawa riwayat ke versi baru.
