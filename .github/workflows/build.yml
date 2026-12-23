@@ -13,6 +13,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,19 +46,26 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: flutter build apk --debug --target-platform android-arm64
 
-      - name: Build signed APK
+      - name: Build signed APK when release keys are configured
+        id: sign
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           SAKU_KEYSTORE_BASE64: ${{ secrets.SAKU_KEYSTORE_BASE64 }}
           SAKU_STORE_PASSWORD: ${{ secrets.SAKU_STORE_PASSWORD }}
         run: |
+          if [[ -z "$SAKU_KEYSTORE_BASE64" && -z "$SAKU_STORE_PASSWORD" ]]; then
+            echo 'Local signing required. Publish the verified APK manually.'
+            exit 0
+          fi
           umask 077
           export SAKU_KEYSTORE="$RUNNER_TEMP/saku.p12"
           trap 'rm -f "$SAKU_KEYSTORE"' EXIT
           printf '%s' "${SAKU_KEYSTORE_BASE64:?}" | base64 -d > "$SAKU_KEYSTORE"
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release --target-platform android-arm64 --split-per-abi
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') || steps.sign.outputs.signed == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: Saku-Flutter-APK
@@ -66,7 +75,7 @@ jobs:
   release:
     permissions:
       contents: write
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: needs.build.outputs.signed == 'true'
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -78,4 +87,4 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app-release.apk
+          files: app-arm64-v8a-release.apk

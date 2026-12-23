@@ -11,7 +11,9 @@ Chat memakai [Qwen3 0.6B versi Q4_K_M dari Unsloth](https://huggingface.co/unslo
 3. Buka **Pembaca notifikasi** dan berikan izin Android bila ingin menggunakan fitur ini. Gunakan **Uji notifikasi** untuk memeriksa akses. Simulasi tidak menambah pengeluaran.
 4. Buka **Cek**, koreksi nama atau kategori, lalu konfirmasi atau abaikan. Hanya transaksi yang dikonfirmasi masuk ringkasan, kecuali jika **Catat tanpa konfirmasi** diaktifkan. Android dapat membatasi layanan di latar belakang; periksa mutasi untuk memastikan tidak ada transaksi terlewat.
 
-Tombol tambah membuka catatan cepat dan input suara. Pengenalan suara mengikuti layanan dan pengaturan perangkat. Pemindai menggunakan ML Kit lokal. Pilih baris struk yang ingin dicatat tanpa menghitung total dua kali.
+Tombol tambah membuka catatan cepat dan input suara. Pengenalan suara mengikuti layanan dan pengaturan perangkat. Pemindai menggunakan ML Kit lokal. Periksa pilihan baris struk dan jumlah sebelum menyimpan. Baris total, tunai, dan kembalian tidak dicentang otomatis.
+
+**Ekspor CSV** memperbarui `money_agent_export.csv` di folder data. Salin berkas lama terlebih dahulu jika ingin menyimpan versi sebelumnya.
 
 ## Instalasi dan build
 

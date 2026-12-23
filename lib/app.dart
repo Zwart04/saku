@@ -60,7 +60,10 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshAccess();
+    if (state == AppLifecycleState.resumed) {
+      _refreshAccess();
+      if (ready) SakuChannel.updateWidget(todayTotal(expenses, DateTime.now()));
+    }
   }
 
   Future<void> _refreshAccess() async {
@@ -188,7 +191,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
       );
       return;
     }
-    final summary = MoneyAgent.buildSummary('bulan ini', expenses) as AgentInfo;
+    final summary = MoneyAgent.buildSummary('bulan ini', expenses);
     final index = chats.length;
     setState(() {
       answering = true;
@@ -230,7 +233,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     }
   }
 
-  void _send(String text) {
+  void _send(String text, {List<ParsedItem>? items, String source = 'manual'}) {
     if (text.trim().isEmpty || !mounted || answering) return;
     _queue(() async {
       if (!mounted) return;
@@ -238,7 +241,9 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
         tab = 0;
         chats.add(ChatMessage(false, text));
       });
-      final result = MoneyAgent.run(text, expenses, cards);
+      final result = items == null
+          ? MoneyAgent.run(text, expenses, cards)
+          : MoneyAgent.recordItems(items, expenses, source: source);
       final message = switch (result) {
         AgentQuestion() =>
           answering ? 'Tunggu jawaban sebelumnya selesai.' : null,
@@ -354,7 +359,13 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
             onGuide: _guide,
             onApps: _chooseApps,
             onFolder: () async {
-              if (await SakuChannel.pickFolder()) _queue(_reload);
+              if (answering)
+                return _notice('Hentikan jawaban AI sebelum mengganti folder.');
+              if (await SakuChannel.pickFolder() && mounted) {
+                chats.clear();
+                ai.clearHistory();
+                _queue(_reload);
+              }
             },
             onAutoAdd: (enabled) async {
               await widget.store.setAutoAddNotifications(enabled);
@@ -420,7 +431,7 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     if (command == '::scan') {
       await _openScan();
     } else {
-      _send(command);
+      _send(command, items: MoneyAgent.parseExpenseItems(command));
     }
   }
 
@@ -434,12 +445,17 @@ class _SakuRootState extends State<SakuRoot> with WidgetsBindingObserver {
     try {
       final lines = await scanner.scanFromPath(picked.path);
       if (!mounted) return;
-      final joined = await showModalBottomSheet<String>(
+      final selected = await showModalBottomSheet<List<ParsedItem>>(
         context: context,
         isScrollControlled: true,
         builder: (ctx) => ScanConfirmSheet(lines: lines),
       );
-      if (joined != null) _send(joined);
+      if (selected == null || selected.isEmpty) return;
+      _send(
+        selected.map((item) => item.rawSegment).join('\n'),
+        source: 'scan',
+        items: selected,
+      );
     } finally {
       await scanner.dispose();
     }

@@ -53,24 +53,6 @@ class SakuChannel {
     }
   }
 
-  static Future<bool> exists(String name) async {
-    try {
-      return await folder.invokeMethod<bool>('exists', {'name': name}) ?? false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
-  static Future<bool> appendCsv(String name, String line) async {
-    try {
-      return await folder.invokeMethod<bool>(
-              'appendCsv', {'name': name, 'content': line}) ??
-          false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
   /// Daftar aplikasi yang bisa dipilih untuk tombol notifikasi.
   static Future<List<Map<String, String>>> listInstalledApps() async {
     try {

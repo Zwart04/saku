@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:saku/agent.dart';
 import 'package:saku/models.dart';
+import 'package:saku/ocr.dart';
 
 void main() {
   group('parseAmountOf', () {
@@ -58,6 +59,50 @@ void main() {
   });
 
   group('run', () {
+    test(
+      'peringkat dan total AI memakai catatan, termasuk saat seri dan kosong',
+      () {
+        Expense item(String category, int amount) => Expense.create(
+          amount: amount,
+          category: category,
+          merchant: '',
+          note: '',
+          source: 'manual',
+        );
+        final data = [
+          item('Belanja', 16500),
+          item('Makanan', 18000),
+          item('Makanan', 40000),
+          item('Transportasi', 12000),
+        ];
+        String answer(String q) =>
+            (MoneyAgent.run(q, data, []) as AgentInfo).message;
+        const q = 'AI: Apa kategori pengeluaran terbesar saya bulan ini';
+        expect(answer(q), contains('Makanan: Rp58.000'));
+        expect(
+          answer('AI: Berapa total pengeluaran saya?'),
+          contains('Rp86.500'),
+        );
+        expect(answer('AI: total bulan ini'), contains('Rp86.500'));
+        data.add(item('Belanja', 41500));
+        expect(
+          answer(q),
+          allOf(
+            contains('Belanja'),
+            contains('Makanan'),
+            contains('Rp58.000 per kategori'),
+          ),
+        );
+        data.clear();
+        expect(answer(q), contains('Belum ada pengeluaran'));
+      },
+    );
+    test('nominal besar tidak meninggalkan satuan di nama transaksi', () {
+      final result =
+          MoneyAgent.run('pembelian 3000 juta', [], []) as AgentRecorded;
+      expect(result.expenses.single.amount, 3000000000);
+      expect(result.expenses.single.merchant, 'Pembelian');
+    });
     test('pertanyaan AI tidak mencatat nominal atau mengubah laporan', () {
       for (final text in [
         'Bagaimana cara lebih hemat?',
@@ -65,6 +110,9 @@ void main() {
         'Kopi 20k terlalu mahal?',
         'AI: reset dashboard',
         'AI: kopi 18 ribu',
+        'Apa 100 ribu cukup untuk makan',
+        'Saya mau beli sepatu 250k',
+        'Sisa saldo Rp150.000',
         'Ceritakan lagi',
       ]) {
         expect(
@@ -73,6 +121,27 @@ void main() {
           reason: text,
         );
       }
+    });
+    test('bulan kemarin mencakup seluruh bulan sebelumnya', () {
+      final now = DateTime.now();
+      final range = MoneyAgent.parseDateRange('total bulan kemarin')!;
+      expect(range.$1, DateTime(now.year, now.month - 1));
+      expect(range.$2, DateTime(now.year, now.month, 0));
+    });
+    test('struk menyimpan baris pilihan tanpa menghitung total dua kali', () {
+      final lines = [
+        'Kopi hemat Rp12.500',
+        'Ojek 15000',
+        'TOTAL Rp27.500',
+        'Tunai 50000',
+        'Kembalian 22500',
+      ].map(ScannedLine.parse).whereType<ScannedLine>();
+      final items = lines.where((l) => l.selected).map((l) => l.item).toList();
+      final result =
+          MoneyAgent.recordItems(items, [], source: 'scan') as AgentRecorded;
+      expect(result.expenses.map((e) => e.amount), [12500, 15000]);
+      expect(result.expenses.first.source, 'scan');
+      expect(result.message, contains('Rp27.500'));
     });
     test('offline merchant classifier learns from history, not amounts', () {
       Expense example(String name) => Expense.create(

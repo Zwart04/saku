@@ -1,56 +1,105 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saku/models.dart';
+import 'package:saku/agent.dart';
+import 'package:saku/ocr.dart';
+import 'package:saku/quick_add.dart';
 import 'package:saku/review.dart';
 import 'package:saku/tabs.dart';
 import 'package:saku/theme.dart';
 
 void main() {
-  testWidgets('laporan bulan ini tidak membawa pengeluaran bulan lalu',
-      (tester) async {
+  testWidgets('nominal struk terpilih sama dengan yang dikirim', (
+    tester,
+  ) async {
+    List<ParsedItem>? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                saved = await showModalBottomSheet<List<ParsedItem>>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => ScanConfirmSheet(
+                    lines: [
+                      ScannedLine.parse('Paket hemat 18000')!,
+                      ScannedLine.parse('Total 18000')!,
+                    ],
+                  ),
+                );
+              },
+              child: const Text('Pindai'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Pindai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Catat yang dipilih'));
+    await tester.pumpAndSettle();
+    expect(saved!.single.amount, 18000);
+    expect(saved!.single.rawSegment, 'Paket hemat 18000');
+  });
+  testWidgets('laporan bulan ini tidak membawa pengeluaran bulan lalu', (
+    tester,
+  ) async {
     final now = DateTime.now();
     Expense expense(int day) => Expense.create(
-        amount: 11000,
-        category: 'Makanan',
-        merchant: 'Kedai',
-        note: '',
-        source: 'manual',
-        timestamp: DateTime(now.year, now.month, day).millisecondsSinceEpoch);
-    await tester.pumpWidget(MaterialApp(
+      amount: 11000,
+      category: 'Makanan',
+      merchant: 'Kedai',
+      note: '',
+      source: 'manual',
+      timestamp: DateTime(now.year, now.month, day).millisecondsSinceEpoch,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
         home: Scaffold(
-            body: DashboardCardView(
-      card: getDefaultDashboard().first,
-      expenses: [expense(0), expense(1), expense(now.day + 1)],
-    ))));
+          body: DashboardCardView(
+            card: getDefaultDashboard().first,
+            expenses: [expense(0), expense(1), expense(now.day + 1)],
+          ),
+        ),
+      ),
+    );
     expect(find.text('Rp11.000'), findsOneWidget);
   });
-  testWidgets('chat shows current totals and sends once from compact screen',
-      (tester) async {
+  testWidgets('chat shows current totals and sends once from compact screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(340, 690);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final sent = <String>[];
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         theme: sakuTheme(),
         home: Scaffold(
-            body: AgentTab(
-          chats: const [],
-          expenses: [
-            Expense.create(
+          body: AgentTab(
+            chats: const [],
+            expenses: [
+              Expense.create(
                 amount: 15000,
                 category: 'Makanan',
                 merchant: 'Warung',
                 note: '',
-                source: 'manual')
-          ],
-          ready: true,
-          onSend: sent.add,
-          onQuickAdd: () {},
-          onSettings: () {},
-          onSummary: () {},
-          onScan: () {},
-        ))));
+                source: 'manual',
+              ),
+            ],
+            ready: true,
+            onSend: sent.add,
+            onQuickAdd: () {},
+            onSettings: () {},
+            onSummary: () {},
+            onScan: () {},
+          ),
+        ),
+      ),
+    );
     expect(find.text('Rp15.000'), findsOneWidget);
     await tester.tap(find.text('Rekap minggu ini'));
     await tester.enterText(find.byType(TextField), ' kopi 12k ');
@@ -59,27 +108,34 @@ void main() {
     expect(sent, ['Rekap minggu ini', 'kopi 12k']);
   });
 
-  testWidgets('draft is not recorded before explicit confirmation',
-      (tester) async {
+  testWidgets('draft is not recorded before explicit confirmation', (
+    tester,
+  ) async {
     final p = PendingExpense.create(
-        amount: 25000,
-        merchant: 'Kedai Kopi',
-        category: 'Makanan',
-        rawText: 'QRIS',
-        source: 'notification');
+      amount: 25000,
+      merchant: 'Kedai Kopi',
+      category: 'Makanan',
+      rawText: 'QRIS',
+      source: 'notification',
+    );
     var accepted = 0;
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         theme: sakuTheme(),
         home: Scaffold(
-            body: ConfirmTab(
-                pendings: [p],
-                notifOk: true,
-                status: '',
-                onAccept: (_) => accepted++,
-                onReject: (_) {},
-                onEdit: (_) {},
-                onAcceptAll: () => accepted++,
-                onOpenSettings: () {}))));
+          body: ConfirmTab(
+            pendings: [p],
+            notifOk: true,
+            status: '',
+            onAccept: (_) => accepted++,
+            onReject: (_) {},
+            onEdit: (_) {},
+            onAcceptAll: () => accepted++,
+            onOpenSettings: () {},
+          ),
+        ),
+      ),
+    );
     await tester.tap(find.textContaining('Konfirmasi semua'));
     await tester.pumpAndSettle();
     expect(accepted, 0);

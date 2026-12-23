@@ -77,7 +77,9 @@ class SakuRepo {
 
   // Jangan menimpa data yang gagal dibaca atau JSON yang rusak.
   Future<List<T>?> _editable<T>(
-      String file, List<T> Function(String) decode) async {
+    String file,
+    List<T> Function(String) decode,
+  ) async {
     final raw = await SakuChannel.readFile(file);
     if (raw == null) return null;
     final list = decode(raw);
@@ -88,22 +90,30 @@ class SakuRepo {
   Future<bool> add(Expense e) => addMany([e]);
 
   Future<bool> addMany(List<Expense> more) async {
-    final list =
-        await _editable(SakuStore.kExpensesFile, JsonSerde.expensesFromJson);
+    final list = await _editable(
+      SakuStore.kExpensesFile,
+      JsonSerde.expensesFromJson,
+    );
     if (list == null) return false;
     list.addAll(more);
     list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return SakuChannel.writeFile(
-        SakuStore.kExpensesFile, JsonSerde.expensesToJson(list));
+      SakuStore.kExpensesFile,
+      JsonSerde.expensesToJson(list),
+    );
   }
 
   Future<bool> remove(String id) async {
-    final list =
-        await _editable(SakuStore.kExpensesFile, JsonSerde.expensesFromJson);
+    final list = await _editable(
+      SakuStore.kExpensesFile,
+      JsonSerde.expensesFromJson,
+    );
     if (list == null) return false;
     list.removeWhere((e) => e.id == id);
     return SakuChannel.writeFile(
-        SakuStore.kExpensesFile, JsonSerde.expensesToJson(list));
+      SakuStore.kExpensesFile,
+      JsonSerde.expensesToJson(list),
+    );
   }
 
   Future<List<PendingExpense>> pending() async {
@@ -114,11 +124,15 @@ class SakuRepo {
   }
 
   Future<bool> _savePending(List<PendingExpense> list) => SakuChannel.writeFile(
-      SakuStore.kPendingFile, JsonSerde.pendingsToJson(list));
+    SakuStore.kPendingFile,
+    JsonSerde.pendingsToJson(list),
+  );
 
   Future<bool> addPending(PendingExpense p) async {
-    final list =
-        await _editable(SakuStore.kPendingFile, JsonSerde.pendingsFromJson);
+    final list = await _editable(
+      SakuStore.kPendingFile,
+      JsonSerde.pendingsFromJson,
+    );
     if (list == null) return false;
     if (list.any((x) => x.id == p.id)) return true;
     list.add(p);
@@ -126,8 +140,10 @@ class SakuRepo {
   }
 
   Future<bool> updatePending(PendingExpense edited) async {
-    final list =
-        await _editable(SakuStore.kPendingFile, JsonSerde.pendingsFromJson);
+    final list = await _editable(
+      SakuStore.kPendingFile,
+      JsonSerde.pendingsFromJson,
+    );
     if (list == null) return false;
     final index = list.indexWhere((p) => p.id == edited.id);
     if (index == -1) return false;
@@ -136,28 +152,36 @@ class SakuRepo {
   }
 
   Future<bool> acceptPending(String id) async {
-    final list =
-        await _editable(SakuStore.kPendingFile, JsonSerde.pendingsFromJson);
+    final list = await _editable(
+      SakuStore.kPendingFile,
+      JsonSerde.pendingsFromJson,
+    );
     if (list == null) return false;
     final index = list.indexWhere((x) => x.id == id);
     if (index == -1) return false;
     final p = list.removeAt(index);
     // Gunakan ID tetap agar percobaan ulang tidak mencatat dua kali.
-    final saved =
-        await _editable(SakuStore.kExpensesFile, JsonSerde.expensesFromJson);
+    final saved = await _editable(
+      SakuStore.kExpensesFile,
+      JsonSerde.expensesFromJson,
+    );
     if (saved == null) return false;
     if (!saved.any((e) => e.id == p.id)) {
-      saved.add(Expense(
-        id: p.id,
-        amount: p.amount,
-        category: p.category,
-        merchant: p.merchant,
-        note: p.rawText,
-        source: p.source,
-        timestamp: p.timestamp,
-      ));
+      saved.add(
+        Expense(
+          id: p.id,
+          amount: p.amount,
+          category: p.category,
+          merchant: p.merchant,
+          note: p.rawText,
+          source: p.source,
+          timestamp: p.timestamp,
+        ),
+      );
       if (!await SakuChannel.writeFile(
-          SakuStore.kExpensesFile, JsonSerde.expensesToJson(saved))) {
+        SakuStore.kExpensesFile,
+        JsonSerde.expensesToJson(saved),
+      )) {
         return false;
       }
     }
@@ -165,8 +189,10 @@ class SakuRepo {
   }
 
   Future<bool> rejectPending(String id) async {
-    final list =
-        await _editable(SakuStore.kPendingFile, JsonSerde.pendingsFromJson);
+    final list = await _editable(
+      SakuStore.kPendingFile,
+      JsonSerde.pendingsFromJson,
+    );
     if (list == null) return false;
     list.removeWhere((x) => x.id == id);
     return _savePending(list);
@@ -180,31 +206,33 @@ class SakuRepo {
   }
 
   Future<bool> saveDashboard(List<CardDef> cards) => SakuChannel.writeFile(
-      SakuStore.kDashboardFile, JsonSerde.cardsToJson(cards));
+    SakuStore.kDashboardFile,
+    JsonSerde.cardsToJson(cards),
+  );
 
   Future<bool> exportCsv() async {
-    final list = await expenses();
-    final sorted = list.toList()
-      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    if (!await SakuChannel.exists(SakuStore.kExportFile)) {
-      await SakuChannel.appendCsv(SakuStore.kExportFile,
-          'tanggal,jumlah,kategori,merchant,catatan,sumber');
+    final list = await _editable(
+      SakuStore.kExpensesFile,
+      JsonSerde.expensesFromJson,
+    );
+    if (list == null) return false;
+    list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    final csv = StringBuffer(
+      'tanggal,jumlah,kategori,merchant,catatan,sumber\r\n',
+    );
+    for (final e in list) {
+      csv.write(
+        '${e.dateKey},${e.amount},${_csv(e.category)},${_csv(e.merchant)},${_csv(e.note)},${_csv(e.source)}\r\n',
+      );
     }
-    for (final e in sorted) {
-      final row = <String>[
-        e.dateKey,
-        '${e.amount}',
-        _csv(e.category),
-        _csv(e.merchant),
-        _csv(e.note),
-        _csv(e.source),
-      ].join(',');
-      await SakuChannel.appendCsv(SakuStore.kExportFile, row);
-    }
-    return true;
+    return SakuChannel.writeFile(SakuStore.kExportFile, csv.toString());
   }
 
-  String _csv(String v) => '"' + v.replaceAll('"', "'") + '"';
+  static final _formula = RegExp(r'^\s*[=+@-]');
+  String _csv(String v) {
+    final safe = _formula.hasMatch(v) ? "'$v" : v;
+    return '"${safe.replaceAll('"', '""')}"';
+  }
 
   Future<int> totalToday() async {
     final all = await expenses();

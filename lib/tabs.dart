@@ -324,7 +324,8 @@ class _AgentTabState extends State<AgentTab> {
         .where(
           (e) =>
               e.timestampDate.month == now.month &&
-              e.timestampDate.year == now.year,
+              e.timestampDate.year == now.year &&
+              e.timestampDate.day <= now.day,
         )
         .fold<int>(0, (sum, e) => sum + e.amount);
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -336,7 +337,19 @@ class _AgentTabState extends State<AgentTab> {
             child: Row(
               children: [
                 const Expanded(child: Text('Saku', style: _title)),
-                const Text('AI offline', style: TextStyle(color: C.inkSoft)),
+                const Icon(
+                  Icons.offline_bolt_rounded,
+                  size: 16,
+                  color: C.mintDeep,
+                ),
+                const SizedBox(width: 5),
+                const Text(
+                  'AI offline',
+                  style: TextStyle(
+                    color: C.mintDeep,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
                   tooltip: 'Pengaturan',
@@ -411,7 +424,7 @@ class _AgentTabState extends State<AgentTab> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Ketik “kopi 18 ribu” untuk mencatat. Awali dengan “AI:” untuk bertanya tanpa mengubah catatan.',
+                      'Ketik “kopi 18 ribu” untuk mencatat. Pakai “AI:” untuk bertanya tanpa mengubah catatan.',
                       style: TextStyle(height: 1.45, color: C.inkSoft),
                     ),
                     if (!widget.ready)
@@ -628,7 +641,12 @@ class SettingsTab extends StatelessWidget {
           onFolder,
         ),
         _row(Icons.refresh_rounded, 'Muat ulang data', onReload),
-        _row(Icons.file_download_outlined, 'Ekspor CSV', onExport),
+        _row(
+          Icons.file_download_outlined,
+          'Ekspor CSV',
+          onExport,
+          'Mengganti ekspor sebelumnya di folder data.',
+        ),
       ]),
       const Padding(
         padding: EdgeInsets.all(12),

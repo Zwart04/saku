@@ -51,7 +51,8 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Pengenalan suara tidak tersedia di HP ini.')),
+          content: Text('Pengenalan suara tidak tersedia di HP ini.'),
+        ),
       );
       return;
     }
@@ -74,7 +75,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
   }
 
   void _submit(String text) {
-    if (text.trim().isNotEmpty) Navigator.of(context).pop(text);
+    if (preview.isNotEmpty) Navigator.of(context).pop(text);
   }
 
   @override
@@ -119,8 +120,9 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
           children: [
             TextButton.icon(
               onPressed: () {
-                Navigator.of(context)
-                    .pop(widget.onScanRequested == null ? '::scan' : null);
+                Navigator.of(
+                  context,
+                ).pop(widget.onScanRequested == null ? '::scan' : null);
                 widget.onScanRequested?.call();
               },
               icon: const Icon(Icons.receipt_long_outlined),
@@ -128,9 +130,9 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
             ),
             TextButton.icon(
               onPressed: _voice,
-              icon: Icon(listening
-                  ? Icons.stop_circle_outlined
-                  : Icons.mic_none_rounded),
+              icon: Icon(
+                listening ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
+              ),
               label: Text(listening ? 'Berhenti' : 'Rekam suara'),
             ),
           ],
@@ -162,9 +164,12 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                             spacing: 8,
                             children: [
                               Text(item.merchant),
-                              Text(formatRupiah(item.amount),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700)),
+                              Text(
+                                formatRupiah(item.amount),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -176,9 +181,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
           ),
         _Actions(
           label: 'Catat',
-          onSave: controller.text.trim().isEmpty
-              ? null
-              : () => _submit(controller.text),
+          onSave: preview.isEmpty ? null : () => _submit(controller.text),
         ),
       ],
     );
@@ -198,12 +201,15 @@ class ScanConfirmSheet extends StatelessWidget {
       children: [
         const Center(child: Mascot(size: 80, mood: Mood.surprised)),
         const SizedBox(height: 12),
-        const Text('Tidak ada nominal terbaca dari struk ini.',
-            textAlign: TextAlign.center),
+        const Text(
+          'Tidak ada nominal terbaca dari struk ini.',
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 12),
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Tutup')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Tutup'),
+        ),
       ],
     );
   }
@@ -224,8 +230,7 @@ class _ScanPickerState extends State<_ScanPicker> {
   @override
   Widget build(BuildContext context) {
     final selected = lines.where((line) => line.selected);
-    final total =
-        selected.fold<int>(0, (sum, line) => sum + (line.amount ?? 0));
+    final total = selected.fold<int>(0, (sum, line) => sum + line.item.amount);
     return _Sheet(
       children: [
         const Text('Baris struk terbaca', style: _heading),
@@ -233,7 +238,9 @@ class _ScanPickerState extends State<_ScanPicker> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-              color: C.panel, borderRadius: BorderRadius.circular(18)),
+            color: C.panel,
+            borderRadius: BorderRadius.circular(18),
+          ),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -250,16 +257,20 @@ class _ScanPickerState extends State<_ScanPicker> {
             contentPadding: EdgeInsets.zero,
             value: lines[i].selected,
             onChanged: (value) =>
-                setState(() => lines[i] = lines[i].copyWith(selected: value)),
-            title: Text(lines[i].text, style: const TextStyle(fontSize: 14)),
-            subtitle: Text(formatRupiah(lines[i].amount ?? 0)),
+                setState(() => lines[i] = ScannedLine(lines[i].item, value!)),
+            title: Text(
+              lines[i].item.rawSegment,
+              style: const TextStyle(fontSize: 14),
+            ),
+            subtitle: Text(formatRupiah(lines[i].item.amount)),
           ),
         _Actions(
           label: 'Catat yang dipilih',
           onSave: selected.isEmpty
               ? null
-              : () => Navigator.of(context)
-                  .pop(selected.map((line) => line.text).join(', ')),
+              : () => Navigator.of(
+                  context,
+                ).pop(selected.map((line) => line.item).toList()),
         ),
       ],
     );
@@ -267,10 +278,11 @@ class _ScanPickerState extends State<_ScanPicker> {
 }
 
 const _heading = TextStyle(
-    color: C.ink,
-    fontWeight: FontWeight.w700,
-    fontSize: 19,
-    letterSpacing: -0.4);
+  color: C.ink,
+  fontWeight: FontWeight.w700,
+  fontSize: 19,
+  letterSpacing: -0.4,
+);
 
 class _Sheet extends StatelessWidget {
   final List<Widget> children;
@@ -279,25 +291,27 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                      color: C.line, borderRadius: BorderRadius.circular(2)),
-                ),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: C.line,
+                borderRadius: BorderRadius.circular(2),
               ),
-              ...children,
-            ],
+            ),
           ),
-        ),
-      );
+          ...children,
+        ],
+      ),
+    ),
+  );
 }
 
 class _Actions extends StatelessWidget {
@@ -308,19 +322,21 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 8,
-          children: [
-            TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Batal')),
-            FilledButton.icon(
-                onPressed: onSave,
-                icon: const Icon(Icons.check),
-                label: Text(label)),
-          ],
+    padding: const EdgeInsets.only(top: 16),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 8,
+      children: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
         ),
-      );
+        FilledButton.icon(
+          onPressed: onSave,
+          icon: const Icon(Icons.check),
+          label: Text(label),
+        ),
+      ],
+    ),
+  );
 }

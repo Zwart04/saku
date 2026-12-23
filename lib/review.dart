@@ -203,11 +203,14 @@ class PendingRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(formatRupiah(-pending.amount),
-                    textAlign: TextAlign.end,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .38),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(formatRupiah(-pending.amount),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
               ),
             ],
           ),

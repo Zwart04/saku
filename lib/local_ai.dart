@@ -8,6 +8,8 @@ class LocalAi {
   bool _disposed = false;
   List<LlamaChatMessage> _previous = const [];
 
+  void clearHistory() => _previous = const [];
+
   void stop() {
     _cancelled = true;
     _engine?.cancelGeneration();

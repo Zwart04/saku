@@ -100,13 +100,6 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("content") ?: ""
                     )
                 )
-                "exists" -> result.success(fileExists(call.argument<String>("name") ?: ""))
-                "appendCsv" -> result.success(
-                    appendCsv(
-                        call.argument<String>("name") ?: "",
-                        call.argument<String>("content") ?: ""
-                    )
-                )
                 else -> result.notImplemented()
             }
         }
@@ -152,8 +145,9 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, CHANNEL_WIDGET).setMethodCallHandler { call, result ->
             when (call.method) {
                 "update" -> {
-                    val total = call.argument<Int>("totalToday") ?: 0
-                    nativePrefs.edit().putInt(KEY_WIDGET_TOTAL, total).apply()
+                    val total = call.argument<Number>("totalToday")?.toLong() ?: 0L
+                    nativePrefs.edit().putLong(KEY_WIDGET_TOTAL, total)
+                        .putString("widget_day", java.time.LocalDate.now().toString()).apply()
                     SakuWidgetProvider.updateAll(this)
                     result.success(null)
                 }
@@ -232,18 +226,13 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun fileExists(name: String): Boolean {
-        val tree = treeUri() ?: return false
-        val root = rootDoc(tree) ?: return false
-        return childFiles(root).any { it.first == name }
-    }
-
     private fun writeFile(name: String, content: String, tree: Uri? = treeUri()): Boolean {
         val root = tree?.let { rootDoc(it) } ?: return false
         val existing = childFiles(root).firstOrNull { it.first == name }?.second
         return try {
+            val mime = if (name.endsWith(".csv")) "text/csv" else "application/json"
             val fileUri = existing
-                ?: DocumentsContract.createDocument(contentResolver, root, "application/json", name)
+                ?: DocumentsContract.createDocument(contentResolver, root, mime, name)
                 ?: return false
             contentResolver.openOutputStream(fileUri, "wt")?.use {
                 it.write(content.toByteArray(Charsets.UTF_8))
@@ -262,24 +251,6 @@ class MainActivity : FlutterActivity() {
             contentResolver.openInputStream(fileUri)?.bufferedReader()?.use { it.readText() }
         } catch (t: Throwable) {
             null
-        }
-    }
-
-    private fun appendCsv(name: String, content: String): Boolean {
-        val tree = treeUri() ?: return false
-        val root = rootDoc(tree) ?: return false
-        val existing = childFiles(root).firstOrNull { it.first == name }?.second
-        val fileUri = existing
-            ?: DocumentsContract.createDocument(contentResolver, root, "text/csv", name)
-            ?: return false
-        val mode = if (existing != null) "wa" else "wt"
-        return try {
-            contentResolver.openOutputStream(fileUri, mode)?.use {
-                it.write((content + "\n").toByteArray(Charsets.UTF_8))
-                true
-            } ?: false
-        } catch (t: Throwable) {
-            false
         }
     }
 

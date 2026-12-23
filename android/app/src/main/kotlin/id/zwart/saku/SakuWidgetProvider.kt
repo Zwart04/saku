@@ -14,15 +14,16 @@ import android.widget.RemoteViews
 class SakuWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        val total = context.getSharedPreferences("saku_native", Context.MODE_PRIVATE)
-            .getInt("widget_total_today", -1)
+        val prefs = context.getSharedPreferences("saku_native", Context.MODE_PRIVATE)
+        val total = if (prefs.getString("widget_day", null) == java.time.LocalDate.now().toString())
+            prefs.getLong("widget_total_today", -1L) else -1L
         for (id in appWidgetIds) {
             appWidgetManager.updateAppWidget(id, buildViews(context, total))
         }
     }
 
     companion object {
-        fun buildViews(context: Context, total: Int): RemoteViews {
+        private fun buildViews(context: Context, total: Long): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.saku_widget)
             views.setTextViewText(
                 R.id.widget_total,
@@ -39,16 +40,12 @@ class SakuWidgetProvider : AppWidgetProvider() {
         }
 
         fun updateAll(context: Context) {
-            val total = context.getSharedPreferences("saku_native", Context.MODE_PRIVATE)
-                .getInt("widget_total_today", -1)
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, SakuWidgetProvider::class.java))
-            for (id in ids) {
-                manager.updateAppWidget(id, buildViews(context, total))
-            }
+            if (ids.isNotEmpty()) SakuWidgetProvider().onUpdate(context, manager, ids)
         }
 
-        private fun format(n: Int): String {
+        private fun format(n: Long): String {
             val s = n.toString()
             val sb = StringBuilder()
             for (i in s.indices) {

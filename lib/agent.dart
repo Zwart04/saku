@@ -255,7 +255,17 @@ class MoneyAgent {
       .trim();
 
   static final _advice = RegExp(
-    r'\b(saran|tips|hemat|menghemat|anggaran|budget|menabung|nabung|gaji|rencana|sebaiknya|kalau|jika|misal|misalnya|apakah|boleh|bisa|bagaimana|gimana|kenapa|mengapa|jelaskan|analisis|analisa|jangan|andaikan|simulasi|target|worth it)\b',
+    r'\b(saran|tips|hemat|menghemat|anggaran|budget|menabung|nabung|gaji|rencana|sebaiknya|kalau|jika|misal|misalnya|apakah|boleh|bisa|bagaimana|gimana|kenapa|mengapa|jelaskan|analisis|analisa|jangan|andaikan|simulasi|target|worth it|cukup|mahal|murah|seandainya|rekomendasi|hitung|hitungkan|rencanakan|strategi|seharusnya|menurutmu|mending|ingin|mau|akan|batal|belum|sisa|saldo|pemasukan|terima|menerima)\b',
+  );
+
+  static final _ranking = RegExp(
+    r'\b(?:terbesar|tertinggi|terbanyak|paling (?:besar|banyak|tinggi|boros)|terboros)\b',
+  );
+  static final _spending = RegExp(
+    r'\b(?:kategori|pengeluaran|belanja|uang keluar|pengeluaranku)\b',
+  );
+  static final _totals = RegExp(
+    r'\b(?:total|rekap|laporan|ringkasan|jumlah|berapa)\b',
   );
 
   static AgentResult run(
@@ -265,7 +275,23 @@ class MoneyAgent {
   ) {
     final command = normalize(commandRaw);
     if (command.isEmpty) return AgentInfo(helpText());
-    if (_advice.hasMatch(command) || command.startsWith('ai:')) {
+    final query = command.replaceFirst(RegExp(r'^ai:\s*'), '');
+    final asksForData =
+        (_spending.hasMatch(query) &&
+            (_ranking.hasMatch(query) || _totals.hasMatch(query))) ||
+        RegExp(r'^(?:total|rekap|ringkasan|laporan)\b').hasMatch(query);
+    if (asksForData &&
+        !reAddCard.hasMatch(query) &&
+        !reDelCard.hasMatch(query) &&
+        !_currency.hasMatch(query) &&
+        !_withUnit.hasMatch(query)) {
+      return buildSummary(query, expenses);
+    }
+    if (command.startsWith('ai:') ||
+        RegExp(
+          r'^(apa|kapan|cara|tolong bagi|bantu|buatkan)\b',
+        ).hasMatch(command) ||
+        (!command.startsWith('catat ') && _advice.hasMatch(command))) {
       return const AgentQuestion();
     }
 
@@ -295,8 +321,14 @@ class MoneyAgent {
       if (reSummary.hasMatch(command)) return buildSummary(command, expenses);
     }
 
-    // terakhir: coba jadi catatan pengeluaran — bisa multi-item
-    final items = parseExpenseItems(commandRaw);
+    return recordItems(parseExpenseItems(commandRaw), expenses);
+  }
+
+  static AgentResult recordItems(
+    List<ParsedItem> items,
+    List<Expense> expenses, {
+    String source = 'agent',
+  }) {
     if (items.isNotEmpty) {
       final expensesOut = <Expense>[];
       for (final item in items) {
@@ -306,7 +338,7 @@ class MoneyAgent {
             category: personalCategory(item.merchant, expenses, item.category),
             merchant: item.merchant,
             note: item.rawSegment,
-            source: 'agent',
+            source: source,
           ),
         );
       }
@@ -430,12 +462,9 @@ class MoneyAgent {
     });
 
     var merchant = text
-        .replaceAll(RegExp(r'(?:rp\.?|idr)\s*\d[\d.,]*'), ' ')
-        .replaceAll(RegExp(r'\d[\d.,]{3,}'), ' ')
-        .replaceAll(
-          RegExp(r'\d+\s*(?:ribu|rb|k|jt|juta)\b', caseSensitive: false),
-          ' ',
-        )
+        .replaceAll(_currency, ' ')
+        .replaceAll(_withUnit, ' ')
+        .replaceAll(_plain, ' ')
         .replaceAll(RegExp(r'[^a-z\s-]'), ' ');
     final words = merchant
         .split(RegExp(r'\s+'))
@@ -512,6 +541,11 @@ class MoneyAgent {
     if (RegExp(r'\b(?:hari\s+ini)\b').hasMatch(text)) {
       return (today, today, 'Hari ini');
     }
+    if (RegExp(r'\b(?:bulan\s+lalu|bulan\s+kemarin)\b').hasMatch(text)) {
+      final first = DateTime(today.year, today.month - 1, 1);
+      final last = DateTime(today.year, today.month, 0);
+      return (first, last, '${monthLabel(first.month)} lalu');
+    }
     if (RegExp(r'\b(?:kemarin|kemaren)\b').hasMatch(text)) {
       final y = today.subtract(const Duration(days: 1));
       return (y, y, 'Kemarin');
@@ -519,11 +553,6 @@ class MoneyAgent {
     if (RegExp(r'\b(?:minggu\s*ini)\b').hasMatch(text)) {
       final monday = today.subtract(Duration(days: today.weekday - 1));
       return (monday, today, 'Minggu ini');
-    }
-    if (RegExp(r'\b(?:bulan\s+lalu|bulan\s+kemarin)\b').hasMatch(text)) {
-      final first = DateTime(today.year, today.month - 1, 1);
-      final last = DateTime(first.year, first.month + 1, 0);
-      return (first, last, '${monthLabel(first.month)} lalu');
     }
     if (RegExp(r'\b(?:bulan\s*ini)\b').hasMatch(text)) {
       final first = DateTime(today.year, today.month, 1);
@@ -725,7 +754,7 @@ class MoneyAgent {
     return AgentDashboardUpdated(remaining, 'Kartu "$keyword" dihapus.');
   }
 
-  static AgentResult buildSummary(String command, List<Expense> expenses) {
+  static AgentInfo buildSummary(String command, List<Expense> expenses) {
     final range =
         parseDateRange(command) ??
         (
@@ -752,6 +781,16 @@ class MoneyAgent {
     }
     final entries = catTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    if (_ranking.hasMatch(command)) {
+      final highest = entries.first.value;
+      final names = entries
+          .takeWhile((entry) => entry.value == highest)
+          .map((entry) => entry.key)
+          .toList();
+      return AgentInfo(
+        'Kategori terbesar · $label\n${names.join(', ')}: ${formatRupiah(highest)}${names.length > 1 ? ' per kategori' : ''}',
+      );
+    }
     final top = entries
         .take(3)
         .map((e) => '• ${e.key}: ${formatRupiah(e.value)}')
