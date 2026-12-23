@@ -59,6 +59,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
         MethodChannel(messenger, "saku/wallet", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
@@ -141,7 +142,9 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(messenger, CHANNEL_APPS).setMethodCallHandler { call, result ->
             when (call.method) {
-                "list" -> result.success(listInstalledApps())
+                "list" -> kotlin.concurrent.thread(name = "saku-apps") {
+                    result.success(listInstalledApps())
+                }
                 "label" -> try {
                     result.success(packageManager.getApplicationInfo(call.arguments as String, 0).loadLabel(packageManager).toString())
                 } catch (_: PackageManager.NameNotFoundException) {
@@ -361,7 +364,7 @@ class MainActivity : FlutterActivity() {
         val intent = Intent(this, MainActivity::class.java)
         val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val notif = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.ic_menu_manage)
+            .setSmallIcon(R.drawable.ic_saku_notification)
             .setContentTitle("Uji Saku")
             .setContentText("Pembayaran QRIS Rp25.000 di Kedai Kopi berhasil. Hanya simulasi.")
             .setContentIntent(pi)

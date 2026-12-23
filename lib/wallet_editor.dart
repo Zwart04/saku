@@ -348,9 +348,12 @@ class _WalletEditorState extends State<_WalletEditor> {
                     ),
                     _imageTile(logo: true),
                     _imageTile(logo: false),
-                    const Text(
+                    Text(
                       'Disimpan privat di HP ini per folder. Menghapus data aplikasi menghapus kartu. Jangan gunakan foto yang memuat nomor lengkap, CVV atau PIN.',
-                      style: TextStyle(color: C.inkSoft, fontSize: 13),
+                      style: TextStyle(
+                        color: context.colors.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     FilledButton(

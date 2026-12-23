@@ -1,28 +1,17 @@
 import 'package:flutter/material.dart';
 
 class C {
-  static const Color cream = Colors.white;
-  static const Color card = Colors.white;
-  static const Color panel = Color(0xFFF2F1F5);
-  static const Color ink = Colors.black;
-  static const Color inkSoft = Color(0xFF393940);
-  static const Color line = Color(0xFFCCCDD3);
-  static const Color green = Color(0xFF34C759);
-  static const Color danger = Color(0xFFB94338);
-  static const Color warmDeep = ink;
-
-  static const Color inset = Color(0xFFE7E6EB);
-  static const Color mintDeep = Color(0xFF00594F);
+  static const green = Color(0xFF34C759);
 
   static const List<Color> palette = <Color>[
-    Color(0xFFFF8A21),
-    Color(0xFF00B7AB),
-    Color(0xFF2985FF),
-    Color(0xFFFF635A),
-    Color(0xFF9565ED),
-    Color(0xFFFF5085),
-    Color(0xFF34B66C),
-    Color(0xFF757581),
+    Color(0xFFFF9500),
+    Color(0xFF00A6A6),
+    Color(0xFF007AFF),
+    Color(0xFFFF3B30),
+    Color(0xFFAF52DE),
+    Color(0xFFFF2D55),
+    green,
+    Color(0xFF636366),
   ];
 
   static (Color, IconData) category(String name) => switch (name) {
@@ -52,100 +41,118 @@ class CategoryBadge extends StatelessWidget {
   }
 }
 
-ThemeData sakuTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: C.ink).copyWith(
-    primary: C.ink,
-    onPrimary: C.card,
-    primaryContainer: C.panel,
-    onPrimaryContainer: C.ink,
-    secondary: C.ink,
-    onSecondary: C.card,
-    secondaryContainer: C.panel,
-    onSecondaryContainer: C.ink,
-    surface: C.card,
-    surfaceContainer: C.panel,
-    surfaceContainerLow: C.panel,
-    surfaceContainerHigh: C.panel,
-    surfaceContainerHighest: C.panel,
-    onSurface: C.ink,
-    onSurfaceVariant: C.inkSoft,
-    outline: C.inkSoft,
-    outlineVariant: C.line,
-    error: C.danger,
-  );
+extension SakuColors on BuildContext {
+  ColorScheme get colors => Theme.of(this).colorScheme;
+}
+
+ThemeData sakuTheme([Brightness brightness = Brightness.light]) {
+  final dark = brightness == Brightness.dark;
+  final surface = dark ? Colors.black : Colors.white;
+  final ink = dark ? Colors.white : Colors.black;
+  final panel = dark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
+  final secondaryText = dark
+      ? const Color(0xFFC7C7CC)
+      : const Color(0xFF48484A);
+  final line = dark ? const Color(0xFF38383A) : const Color(0xFFC6C6C8);
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF007AFF),
+        brightness: brightness,
+      ).copyWith(
+        primary: ink,
+        onPrimary: surface,
+        primaryContainer: panel,
+        onPrimaryContainer: ink,
+        secondary: ink,
+        onSecondary: surface,
+        secondaryContainer: panel,
+        onSecondaryContainer: ink,
+        surface: surface,
+        surfaceContainer: panel,
+        surfaceContainerLow: panel,
+        surfaceContainerHigh: panel,
+        surfaceContainerHighest: dark
+            ? const Color(0xFF2C2C2E)
+            : const Color(0xFFE5E5EA),
+        onSurface: ink,
+        onSurfaceVariant: secondaryText,
+        outline: secondaryText,
+        outlineVariant: line,
+        error: dark ? const Color(0xFFFF453A) : const Color(0xFFD70015),
+      );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: C.cream,
+    scaffoldBackgroundColor: surface,
     fontFamilyFallback: const ['Roboto', 'sans-serif'],
-    dividerColor: C.line,
-    dividerTheme: const DividerThemeData(
-      color: C.line,
-      thickness: 0.5,
-      space: 1,
-    ),
+    dividerColor: line,
+    dividerTheme: DividerThemeData(color: line, thickness: 0.5, space: 1),
     switchTheme: SwitchThemeData(
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       trackColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return null;
-        return states.contains(WidgetState.selected) ? C.green : C.line;
+        return states.contains(WidgetState.selected)
+            ? (dark ? const Color(0xFF30D158) : C.green)
+            : line;
       }),
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: C.cream,
-      foregroundColor: C.ink,
+    appBarTheme: AppBarTheme(
+      backgroundColor: surface,
+      foregroundColor: ink,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
-        color: C.ink,
+        color: ink,
         fontSize: 22,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.6,
       ),
     ),
-    cardTheme: const CardThemeData(
-      color: C.panel,
+    cardTheme: CardThemeData(
+      color: panel,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(20)),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: C.card,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: C.ink,
-        foregroundColor: C.card,
+        backgroundColor: ink,
+        foregroundColor: surface,
         minimumSize: const Size(48, 50),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         shape: const StadiumBorder(),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: C.card,
+      backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      indicatorColor: C.ink,
+      indicatorColor: ink,
       height: 70,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? C.card : C.inkSoft,
+          color: states.contains(WidgetState.selected)
+              ? surface
+              : secondaryText,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
           fontSize: 12,
-          color: selected ? C.ink : C.inkSoft,
+          color: selected ? ink : secondaryText,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
         );
       }),

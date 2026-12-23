@@ -55,8 +55,9 @@ class _ChartBarsLine extends StatelessWidget {
     if (buckets.isEmpty) {
       return emptyChart();
     }
-    final view =
-        buckets.length > 14 ? buckets.sublist(buckets.length - 14) : buckets;
+    final view = buckets.length > 14
+        ? buckets.sublist(buckets.length - 14)
+        : buckets;
     final peak = view.reduce((a, b) => a.total >= b.total ? a : b);
     String date(DailyBucket day) => day.date.split('-').reversed.join('/');
     return Column(
@@ -64,12 +65,14 @@ class _ChartBarsLine extends StatelessWidget {
       children: [
         Text(
           'Tertinggi · ${date(peak)}',
-          style: const TextStyle(fontSize: 12, color: C.inkSoft),
+          style: TextStyle(
+            fontSize: 12,
+            color: context.colors.onSurfaceVariant,
+          ),
         ),
         Text(
           formatRupiah(peak.total),
-          style: const TextStyle(
-              color: C.ink, fontSize: 20, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         Semantics(
@@ -78,15 +81,19 @@ class _ChartBarsLine extends StatelessWidget {
               .map((b) => '${date(b)}: ${formatRupiah(b.total)}')
               .join(', '),
           child: Container(
-            decoration: const BoxDecoration(
-              color: C.panel,
-              borderRadius: BorderRadius.all(Radius.circular(16)),
+            decoration: BoxDecoration(
+              color: context.colors.surfaceContainer,
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
             ),
             height: 144,
             padding: const EdgeInsets.all(14),
             child: CustomPaint(
               painter: _BarsLinePainter(
-                  view, math.max(1, peak.total), kind == ChartKind.line),
+                view,
+                math.max(1, peak.total),
+                kind == ChartKind.line,
+                context.colors,
+              ),
             ),
           ),
         ),
@@ -98,8 +105,13 @@ class _ChartBarsLine extends StatelessWidget {
           spacing: 8,
           children: [
             for (final day in [view.first, if (view.length > 1) view.last])
-              Text(date(day),
-                  style: const TextStyle(fontSize: 12, color: C.inkSoft)),
+              Text(
+                date(day),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
           ],
         ),
       ],
@@ -107,9 +119,9 @@ class _ChartBarsLine extends StatelessWidget {
   }
 
   Widget emptyChart() => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 28),
-        child: Center(child: Text('Belum ada data di rentang ini')),
-      );
+    padding: EdgeInsets.symmetric(vertical: 28),
+    child: Center(child: Text('Belum ada data di rentang ini')),
+  );
 }
 
 class _BarsLinePainter extends CustomPainter {
@@ -117,13 +129,14 @@ class _BarsLinePainter extends CustomPainter {
   final int maxValue;
   final bool drawLine;
 
-  _BarsLinePainter(this.days, this.maxValue, this.drawLine);
+  final ColorScheme colors;
+  _BarsLinePainter(this.days, this.maxValue, this.drawLine, this.colors);
 
   @override
   void paint(Canvas canvas, Size size) {
     final slot = size.width / days.length;
     final width = math.min(32.0, slot * 0.6);
-    final paint = Paint()..color = C.line;
+    final paint = Paint()..color = colors.outlineVariant;
     for (var i = 0; i <= 4; i++) {
       final y = size.height * i / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
@@ -144,7 +157,10 @@ class _BarsLinePainter extends CustomPainter {
             Rect.fromLTRB(x - width / 2, y, x + width / 2, size.height),
             const Radius.circular(6),
           ),
-          paint..color = day.total == maxValue ? C.ink : C.inkSoft,
+          paint
+            ..color = day.total == maxValue
+                ? colors.onSurface
+                : colors.onSurfaceVariant,
         );
       }
     }
@@ -156,32 +172,42 @@ class _BarsLinePainter extends CustomPainter {
         ..lineTo(0, size.height)
         ..close();
       canvas.drawPath(
-          area,
-          Paint()
-            ..shader = const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x30000000), Color(0x00000000)],
-            ).createShader(Offset.zero & size));
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              colors.onSurface.withValues(alpha: .18),
+              colors.onSurface.withValues(alpha: 0),
+            ],
+          ).createShader(Offset.zero & size),
+      );
       canvas.drawPath(
-          line,
-          paint
-            ..color = C.inkSoft
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3
-            ..strokeJoin = StrokeJoin.round);
+        line,
+        paint
+          ..color = colors.onSurfaceVariant
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round,
+      );
     }
     paint.style = PaintingStyle.fill;
     for (final point in points) {
-      canvas.drawCircle(point, 4.5, paint..color = C.ink);
+      canvas.drawCircle(point, 4.5, paint..color = colors.onSurface);
       canvas.drawCircle(
-          point, 2.5, paint..color = point.dy == 0 ? C.ink : C.card);
+        point,
+        2.5,
+        paint..color = point.dy == 0 ? colors.onSurface : colors.surface,
+      );
     }
   }
 
   @override
   bool shouldRepaint(_BarsLinePainter oldDelegate) =>
-      days != oldDelegate.days || drawLine != oldDelegate.drawLine;
+      colors != oldDelegate.colors ||
+      days != oldDelegate.days ||
+      drawLine != oldDelegate.drawLine;
 }
 
 class _ChartPie extends StatelessWidget {
@@ -217,7 +243,9 @@ class _ChartPie extends StatelessWidget {
                   '$share%',
                   semanticsLabel: '${entries.first.key}, $share persen',
                   style: const TextStyle(
-                      color: C.ink, fontSize: 20, fontWeight: FontWeight.w700),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -236,10 +264,14 @@ class _ChartPie extends StatelessWidget {
                     alignment: WrapAlignment.spaceBetween,
                     spacing: 8,
                     children: [
-                      Text(entries[i].key,
-                          style: const TextStyle(color: C.inkSoft)),
-                      Text(formatRupiah(entries[i].value),
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(
+                        entries[i].key,
+                        style: TextStyle(color: context.colors.onSurfaceVariant),
+                      ),
+                      Text(
+                        formatRupiah(entries[i].value),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ],
                   ),
                 ),
@@ -260,8 +292,10 @@ class _PiePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final radius = size.shortestSide * 0.41;
-    final rect =
-        Rect.fromCircle(center: size.center(Offset.zero), radius: radius);
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: radius,
+    );
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = size.shortestSide * 0.16;

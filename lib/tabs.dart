@@ -95,14 +95,18 @@ class DashboardCardView extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 15,
-                  color: isHero ? Colors.white : C.ink,
+                  color: isHero
+                      ? context.colors.surface
+                      : context.colors.onSurface,
                 ),
               ),
               Text(
                 card.rangeLabel(),
                 style: TextStyle(
                   fontSize: 11,
-                  color: isHero ? Colors.white70 : C.inkSoft,
+                  color: isHero
+                      ? context.colors.surface.withValues(alpha: .8)
+                      : context.colors.onSurfaceVariant,
                 ),
               ),
             ],
@@ -117,7 +121,9 @@ class DashboardCardView extends StatelessWidget {
               child: Icon(
                 Icons.close,
                 size: 18,
-                color: isHero ? Colors.white70 : C.inkSoft,
+                color: isHero
+                    ? context.colors.surface.withValues(alpha: .8)
+                    : context.colors.onSurfaceVariant,
               ),
             ),
           ),
@@ -132,18 +138,21 @@ class DashboardCardView extends StatelessWidget {
           children: [
             Text(
               formatRupiah(total),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
                 height: 1.2,
-                color: Colors.white,
+                color: context.colors.surface,
               ),
             ),
             Text(
               list.isEmpty
                   ? 'Belum ada pengeluaran di periode ini.'
                   : '${list.length} transaksi',
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              style: TextStyle(
+                fontSize: 12,
+                color: context.colors.surface.withValues(alpha: .8),
+              ),
             ),
           ],
         );
@@ -159,22 +168,25 @@ class DashboardCardView extends StatelessWidget {
           children: [
             ...list.take(card.limit).map((e) => ExpenseRow(expense: e)),
             if (list.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(10),
+              Padding(
+                padding: const EdgeInsets.all(10),
                 child: Text(
                   'Belum ada transaksi di rentang ini.',
-                  style: TextStyle(fontSize: 12, color: C.inkSoft),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.colors.onSurfaceVariant,
+                  ),
                 ),
               ),
           ],
         );
     }
     return Card(
-      color: C.panel,
+      color: context.colors.surfaceContainer,
       child: isHero
           ? Container(
               decoration: BoxDecoration(
-                color: C.ink,
+                color: context.colors.onSurface,
                 borderRadius: BorderRadius.circular(22),
               ),
               padding: const EdgeInsets.all(18),
@@ -250,7 +262,10 @@ class ExpenseRow extends StatelessWidget {
                 ),
                 Text(
                   '${expense.category} • ${expense.dateKey}',
-                  style: const TextStyle(fontSize: 11, color: C.inkSoft),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context.colors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -269,7 +284,6 @@ const _title = TextStyle(
   fontSize: 30,
   fontWeight: FontWeight.w700,
   letterSpacing: -1,
-  color: C.ink,
 );
 
 int todayTotal(List<Expense> expenses, DateTime now) {
@@ -344,7 +358,9 @@ class _AgentTabState extends State<AgentTab> {
                   listenable: widget.model,
                   builder: (context, _) => TextButton.icon(
                     onPressed: () => widget.model.show(context),
-                    style: TextButton.styleFrom(foregroundColor: C.ink),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.colors.onSurface,
+                    ),
                     icon: Icon(
                       widget.model.ready
                           ? Icons.offline_bolt_rounded
@@ -366,7 +382,7 @@ class _AgentTabState extends State<AgentTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
             child: Material(
-              color: C.panel,
+              color: context.colors.surfaceContainer,
               borderRadius: BorderRadius.circular(20),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -379,9 +395,12 @@ class _AgentTabState extends State<AgentTab> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Pengeluaran hari ini',
-                              style: TextStyle(color: C.inkSoft, fontSize: 14),
+                              style: TextStyle(
+                                color: context.colors.onSurfaceVariant,
+                                fontSize: 14,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             FittedBox(
@@ -391,16 +410,16 @@ class _AgentTabState extends State<AgentTab> {
                                 style: _title.copyWith(
                                   fontSize: 32,
                                   letterSpacing: -1.1,
-                                  color: C.ink,
+                                  color: context.colors.onSurface,
                                 ),
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               'Bulan ini  ${formatRupiah(month)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: C.inkSoft,
+                                color: context.colors.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -442,10 +461,7 @@ class _AgentTabState extends State<AgentTab> {
                             ),
                             SizedBox(
                               height: 48,
-                              child: Icon(
-                                Icons.chevron_right_rounded,
-                                color: C.inkSoft,
-                              ),
+                              child: Icon(Icons.chevron_right_rounded),
                             ),
                           ],
                         ),
@@ -462,9 +478,12 @@ class _AgentTabState extends State<AgentTab> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Coba ketik “kopi 18 ribu” atau pindai struk.',
-                        style: TextStyle(height: 1.45, color: C.inkSoft),
+                        style: TextStyle(
+                          height: 1.45,
+                          color: context.colors.onSurfaceVariant,
+                        ),
                       ),
                     ],
                     if (!widget.ready)
@@ -498,13 +517,17 @@ class _AgentTabState extends State<AgentTab> {
                           maxWidth: MediaQuery.sizeOf(context).width * .82,
                         ),
                         decoration: BoxDecoration(
-                          color: m.fromAgent ? C.panel : C.ink,
+                          color: m.fromAgent
+                              ? context.colors.surfaceContainer
+                              : context.colors.onSurface,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: SelectableText(
                           m.text,
                           style: TextStyle(
-                            color: m.fromAgent ? C.ink : C.card,
+                            color: m.fromAgent
+                                ? context.colors.onSurface
+                                : context.colors.surface,
                             height: 1.4,
                           ),
                         ),
@@ -533,8 +556,12 @@ class _AgentTabState extends State<AgentTab> {
                   ),
                 ])
                   ActionChip(
-                    avatar: Icon(icon, size: 18, color: C.ink),
-                    backgroundColor: C.panel,
+                    avatar: Icon(
+                      icon,
+                      size: 18,
+                      color: context.colors.onSurface,
+                    ),
+                    backgroundColor: context.colors.surfaceContainer,
                     side: BorderSide.none,
                     shape: const StadiumBorder(),
                     label: Text(label),
@@ -549,7 +576,7 @@ class _AgentTabState extends State<AgentTab> {
           margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: C.panel,
+            color: context.colors.surfaceContainer,
             borderRadius: BorderRadius.circular(30),
           ),
           child: Row(
@@ -622,136 +649,150 @@ class SettingsTab extends StatelessWidget {
     required this.onExport,
   });
 
-  Widget _row(
-    IconData icon,
-    String label,
-    VoidCallback onTap, [
-    String? detail,
-  ]) => ListTile(
-    leading: Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: C.inset,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Icon(icon, color: C.ink, size: 19),
-    ),
-    minLeadingWidth: 32,
-    horizontalTitleGap: 12,
-    minTileHeight: 54,
-    title: Text(
-      label,
-      style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
-    ),
-    subtitle: detail == null
-        ? null
-        : Text(detail, style: const TextStyle(fontSize: 13, color: C.inkSoft)),
-    trailing: const Icon(
-      Icons.chevron_right_rounded,
-      size: 18,
-      color: C.inkSoft,
-    ),
-    onTap: onTap,
-  );
-
-  Widget _group(String label, List<Widget> rows) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(6, 24, 0, 8),
-        child: Text(
-          label,
-          style: const TextStyle(color: C.inkSoft, fontWeight: FontWeight.w600),
-        ),
-      ),
-      Card(
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (final row in rows) ...[
-              if (row != rows.first)
-                const Divider(height: 1, indent: 54, color: C.line),
-              row,
-            ],
-          ],
-        ),
-      ),
-    ],
-  );
-
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
-    children: [
-      const Padding(
-        padding: EdgeInsets.only(left: 5),
-        child: Text('Pengaturan', style: _title),
+  Widget build(BuildContext context) {
+    Widget rowTile(
+      IconData icon,
+      String label,
+      VoidCallback onTap, [
+      String? detail,
+    ]) => ListTile(
+      leading: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: context.colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Icon(icon, color: context.colors.onSurface, size: 19),
       ),
-      _group('Pencatatan otomatis', [
-        _row(
-          Icons.notifications_none_rounded,
-          'Pembaca notifikasi',
-          onGuide,
-          notifOk ? 'Akses diizinkan' : 'Panduan aktivasi',
+      minLeadingWidth: 32,
+      horizontalTitleGap: 12,
+      minTileHeight: 54,
+      title: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+      ),
+      subtitle: detail == null
+          ? null
+          : Text(
+              detail,
+              style: TextStyle(
+                fontSize: 13,
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        size: 18,
+        color: context.colors.onSurfaceVariant,
+      ),
+      onTap: onTap,
+    );
+
+    Widget group(String label, List<Widget> rows) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 24, 0, 8),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: context.colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
-        _row(
-          Icons.apps_rounded,
-          'Aplikasi pilihan',
-          onApps,
-          allApps
-              ? 'Semua aplikasi · hanya draf'
-              : selected == 0
-              ? 'Tidak ada yang dibaca'
-              : '$selected aplikasi dipilih',
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final row in rows) ...[
+                if (row != rows.first) const Divider(height: 1, indent: 54),
+                row,
+              ],
+            ],
+          ),
         ),
-        SwitchListTile(
-          title: const Text('Catat tanpa konfirmasi'),
-          subtitle: Text(
+      ],
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 5),
+          child: Text('Pengaturan', style: _title),
+        ),
+        group('Pencatatan otomatis', [
+          rowTile(
+            Icons.notifications_none_rounded,
+            'Pembaca notifikasi',
+            onGuide,
+            notifOk ? 'Akses diizinkan' : 'Panduan aktivasi',
+          ),
+          rowTile(
+            Icons.apps_rounded,
+            'Aplikasi pilihan',
+            onApps,
             allApps
-                ? 'Pilih aplikasi tertentu untuk mengaktifkan.'
-                : 'Jika mati, periksa draf di tab Cek.',
+                ? 'Semua aplikasi · hanya draf'
+                : selected == 0
+                ? 'Tidak ada yang dibaca'
+                : '$selected aplikasi dipilih',
           ),
-          activeTrackColor: C.green,
-          value: !allApps && autoAdd,
-          onChanged: !allApps && (autoAdd || (notifOk && selected > 0 && ready))
-              ? onAutoAdd
-              : null,
-        ),
-        _row(Icons.science_outlined, 'Uji notifikasi', onTest),
-      ]),
-      _group('Data di perangkat', [
-        ListenableBuilder(
-          listenable: model,
-          builder: (context, _) => _row(
-            Icons.offline_bolt_outlined,
-            model.label,
-            () => model.show(context),
-            model.ready
-                ? 'Qwen3 0.6B · Tersedia di HP'
-                : 'Qwen3 0.6B · Unduhan opsional 397 MB',
+          SwitchListTile(
+            title: const Text('Catat tanpa konfirmasi'),
+            subtitle: Text(
+              allApps
+                  ? 'Pilih aplikasi tertentu untuk mengaktifkan.'
+                  : 'Jika mati, periksa draf di tab Cek.',
+            ),
+
+            value: !allApps && autoAdd,
+            onChanged:
+                !allApps && (autoAdd || (notifOk && selected > 0 && ready))
+                ? onAutoAdd
+                : null,
+          ),
+          rowTile(Icons.science_outlined, 'Uji notifikasi', onTest),
+        ]),
+        group('Data di perangkat', [
+          ListenableBuilder(
+            listenable: model,
+            builder: (context, _) => rowTile(
+              Icons.offline_bolt_outlined,
+              model.label,
+              () => model.show(context),
+              model.ready
+                  ? 'Qwen3 0.6B · Tersedia di HP'
+                  : 'Qwen3 0.6B · Unduhan opsional 397 MB',
+            ),
+          ),
+          rowTile(
+            Icons.folder_open_rounded,
+            ready ? 'Ganti folder' : 'Pilih folder',
+            onFolder,
+          ),
+          rowTile(Icons.refresh_rounded, 'Muat ulang data', onReload),
+          rowTile(
+            Icons.file_download_outlined,
+            'Ekspor CSV',
+            onExport,
+            'Mengganti ekspor sebelumnya di folder data.',
+          ),
+        ]),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            'Qwen3 0.6B · AI offline. Jawaban bisa keliru. Periksa angka di Laporan. Catatan tidak dikirim ke server AI.',
+            style: TextStyle(
+              color: context.colors.onSurfaceVariant,
+              fontSize: 13,
+            ),
           ),
         ),
-        _row(
-          Icons.folder_open_rounded,
-          ready ? 'Ganti folder' : 'Pilih folder',
-          onFolder,
-        ),
-        _row(Icons.refresh_rounded, 'Muat ulang data', onReload),
-        _row(
-          Icons.file_download_outlined,
-          'Ekspor CSV',
-          onExport,
-          'Mengganti ekspor sebelumnya di folder data.',
-        ),
-      ]),
-      const Padding(
-        padding: EdgeInsets.all(12),
-        child: Text(
-          'Qwen3 0.6B · AI offline. Jawaban bisa keliru. Periksa angka di Laporan. Catatan tidak dikirim ke server AI.',
-          style: TextStyle(color: C.inkSoft, fontSize: 13),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }

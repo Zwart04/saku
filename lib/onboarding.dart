@@ -1,9 +1,93 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'mascot.dart';
 import 'saku_channel.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'wallet.dart' show walletIcon;
+
+// Match Android IDs exactly. Display names are neither unique nor trustworthy.
+const _financePackages = {
+  'id.dana',
+  'ovo.id',
+  'com.gojek.gopay',
+  'com.gojek.gopaymerchant',
+  'com.shopeepay.id',
+  'com.telkom.mwallet', // LinkAja
+  'com.bca',
+  'com.bca.mybca.omni.android',
+  'com.bcadigital.blu',
+  'id.co.bri.brimo',
+  'id.co.bri.merchant',
+  'id.bmri.livin',
+  'id.bmri.livinmerchant',
+  'id.bni.wondr',
+  'id.co.bni.sms', // BNI SMS Banking
+  'com.bsm.activity2', // BSI Mobile
+  'co.id.bankbsi.superapp', // BYOND
+  'co.id.bankbsi.qrismerchant',
+  'id.co.cimbniaga.mobile.android',
+  'net.myinfosys.PermataMobileX',
+  'com.jago.digitalBanking',
+  'com.btpn.dc', // Jenius
+  'id.co.bankbkemobile.digitalbank', // SeaBank
+  'com.bnc.finance', // neobank
+  'com.alloapp.yump',
+  'bjj.bank.digital.indo.prod', // Bank Saqu
+  'id.co.bankfama.android', // Superbank
+  'com.muamalatdin',
+  'com.dbank.mobile', // D-Bank PRO
+  'id.co.bankmas.bebas.retail',
+  'id.co.bankmas.bebas.merchant',
+  'com.dwidasa.bmas.mbqris.android',
+  'id.co.btn.mobilebanking.android',
+  'com.btn.btnmerchant',
+  'com.msmile.bankmega',
+  'com.megasyariah',
+  'com.dokuwallet.android',
+  'id.com.uiux.mobile',
+  'com.mbb.titan.id',
+  'id.co.bankraya.apps',
+  'com.krom.android',
+  'id.aladinbank.mobile',
+  'com.simas.mobile.SimobiPlus',
+  'com.simas.mobile.SimasMerchant',
+  'com.dev.jakone.mbanking',
+  'co.id.bankjatim.newjconnectmobile',
+  'com.dwidasa.bjtm.mb.android',
+  'com.bjbsmb',
+  'gurilap.bjbmobile',
+  'com.mobilemaslahah',
+  'co.id.newmb.btnsyariah',
+  'com.bca.sakuku',
+  'com.uob.id.digitalbank',
+  'com.panin.mobilepanin',
+  'com.panin.mypanin',
+  'com.paninbank.paninmerchant',
+  'com.bankbtpns.mobilebanking',
+  'com.bmri.kopramobile',
+  'id.ocbc.merchant',
+  'com.ocbcnisp.onemobileapp',
+  'com.finaccel.android',
+  'id.flip',
+  'com.bibit.bibitid',
+  'com.stockbit.android',
+  'id.co.bri.brilinkmobile',
+  'com.isaku.app',
+  'com.ottocash',
+  'com.shopeepay.merchant.id',
+};
+
+Future<List<Map<String, String>>> _installedApps() async {
+  final apps = await SakuChannel.listInstalledApps();
+  apps.removeWhere((app) => app['package']!.isEmpty || app['package'] == '*');
+  return apps;
+}
+
+String _appLabel(Map<String, String> app) =>
+    app['label']!.isEmpty ? app['package']! : app['label']!;
 
 class OnboardingGate extends StatefulWidget {
   final SakuStore store;
@@ -20,6 +104,7 @@ class _OnboardingGateState extends State<OnboardingGate>
   String? _folder;
   bool _access = false;
   List<String>? _picked;
+  String? _suggestion;
 
   @override
   void initState() {
@@ -42,8 +127,23 @@ class _OnboardingGateState extends State<OnboardingGate>
   }
 
   Future<void> _loadSelection() async {
-    final selected = await widget.store.getWhitelist();
-    if (mounted) setState(() => _picked = selected);
+    final saved = await widget.store.getWhitelist();
+    if (!mounted) return;
+    if (saved.isNotEmpty) {
+      setState(() => _picked = saved);
+      return;
+    }
+    final apps = await _installedApps();
+    if (!mounted) return;
+    final matches = {
+      for (final app in apps)
+        if (_financePackages.contains(app['package']))
+          app['package']!: _appLabel(app),
+    };
+    setState(() {
+      _picked = matches.keys.toList();
+      if (matches.isNotEmpty) _suggestion = matches.values.join(', ');
+    });
   }
 
   Future<void> _refreshAccess() async {
@@ -87,7 +187,12 @@ class _OnboardingGateState extends State<OnboardingGate>
         builder: (_) => NotificationAppPicker(initial: _picked!),
       ),
     );
-    if (mounted && selected != null) setState(() => _picked = selected);
+    if (mounted && selected != null) {
+      setState(() {
+        _picked = selected;
+        _suggestion = null;
+      });
+    }
   }
 
   @override
@@ -95,7 +200,11 @@ class _OnboardingGateState extends State<OnboardingGate>
     final count = _picked?.length ?? 0;
     return _SetupPage(
       back: false,
-      action: _folder == null ? 'Jelajahi tanpa folder' : 'Mulai pakai Saku',
+      action: _suggestion != null
+          ? 'Mulai dengan $count aplikasi'
+          : _folder == null
+          ? 'Jelajahi tanpa folder'
+          : 'Mulai pakai Saku',
       onPressed: _picked == null ? null : () => widget.onDone(_picked!),
       children: [
         const Align(
@@ -122,7 +231,9 @@ class _OnboardingGateState extends State<OnboardingGate>
               _choice(
                 Icons.account_balance_outlined,
                 'Pilih aplikasi',
-                _picked?.contains('*') == true
+                _suggestion != null
+                    ? 'Dipilih otomatis: $_suggestion. Ketuk untuk meninjau atau membatalkan.'
+                    : _picked?.contains('*') == true
                     ? 'Semua aplikasi · hanya draf'
                     : count == 0
                     ? 'Nonaktif · belum ada pilihan'
@@ -140,9 +251,9 @@ class _OnboardingGateState extends State<OnboardingGate>
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Saku hanya memproses notifikasi aplikasi pilihanmu. Kamu bisa mengubah pilihan kapan saja di Pengaturan.',
-          style: _caption,
+          style: _caption(context),
         ),
       ],
     );
@@ -154,10 +265,13 @@ class _OnboardingGateState extends State<OnboardingGate>
     String detail,
     VoidCallback? onTap,
   ) => ListTile(
-    leading: Icon(icon, color: C.ink),
+    leading: Icon(icon, color: Theme.of(context).colorScheme.onSurface),
     title: Text(label, style: _label),
-    subtitle: Text(detail, style: _caption),
-    trailing: const Icon(Icons.chevron_right_rounded, color: C.inkSoft),
+    subtitle: Text(detail, style: _caption(context)),
+    trailing: Icon(
+      Icons.chevron_right_rounded,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
     onTap: onTap,
   );
 }
@@ -174,6 +288,7 @@ class NotificationAppPicker extends StatefulWidget {
 class _NotificationAppPickerState extends State<NotificationAppPicker> {
   late final _picked = widget.initial.toSet();
   List<Map<String, String>>? _apps;
+  final _detected = <String>{};
   String _query = '';
 
   @override
@@ -183,21 +298,30 @@ class _NotificationAppPickerState extends State<NotificationAppPicker> {
   }
 
   Future<void> _load() async {
-    final apps = await SakuChannel.listInstalledApps();
+    final apps = await _installedApps();
     if (!mounted) return;
+    for (final app in apps) {
+      final package = app['package']!;
+      if (_financePackages.contains(package)) _detected.add(package);
+    }
+    _sortApps(apps);
+    setState(() => _apps = apps);
+  }
+
+  void _sortApps(List<Map<String, String>> apps) {
     apps.sort((a, b) {
       final first = _picked.contains(a['package']);
       final second = _picked.contains(b['package']);
       if (first != second) return first ? -1 : 1;
-      return a['label']!.toLowerCase().compareTo(b['label']!.toLowerCase());
+      return _appLabel(a).toLowerCase().compareTo(_appLabel(b).toLowerCase());
     });
-    setState(() => _apps = apps);
   }
 
   @override
   Widget build(BuildContext context) {
     final apps = _apps;
     final all = _picked.contains('*');
+    final available = _detected.where((pkg) => !_picked.contains(pkg)).length;
     final visible = apps == null || _query.isEmpty
         ? apps
         : apps
@@ -240,6 +364,7 @@ class _NotificationAppPickerState extends State<NotificationAppPicker> {
             onChanged: (value) => setState(() {
               if (value) {
                 _picked.add('*');
+                _query = '';
               } else {
                 _picked.remove('*');
               }
@@ -248,6 +373,20 @@ class _NotificationAppPickerState extends State<NotificationAppPicker> {
         ),
         const SizedBox(height: 12),
         if (!all) ...[
+          if (available > 0 && _query.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.account_balance_outlined),
+                label: Text(
+                  'Tambahkan $available aplikasi keuangan terdeteksi',
+                ),
+                onPressed: () => setState(() {
+                  _picked.addAll(_detected);
+                  _sortApps(apps!);
+                }),
+              ),
+            ),
           TextField(
             onChanged: (value) =>
                 setState(() => _query = value.toLowerCase().trim()),
@@ -264,7 +403,7 @@ class _NotificationAppPickerState extends State<NotificationAppPicker> {
               _query.isEmpty
                   ? 'Daftar aplikasi tidak tersedia.'
                   : 'Aplikasi tidak ditemukan.',
-              style: _caption,
+              style: _caption(context),
             ),
         ],
       ],
@@ -273,10 +412,10 @@ class _NotificationAppPickerState extends State<NotificationAppPicker> {
 
   Widget _appSwitch(Map<String, String> app, bool first, bool last) {
     final package = app['package']!;
-    final label = app['label']!.isEmpty ? package : app['label']!;
+    final label = _appLabel(app);
     const radius = Radius.circular(20);
     return Material(
-      color: C.panel,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       borderRadius: BorderRadius.vertical(
         top: first ? radius : Radius.zero,
         bottom: last ? radius : Radius.zero,
@@ -285,11 +424,9 @@ class _NotificationAppPickerState extends State<NotificationAppPicker> {
       child: Column(
         children: [
           SwitchListTile.adaptive(
-            secondary: _AppMark(label),
+            secondary: _AppMark(package, label),
             title: Text(label, style: _label),
-            subtitle: Text(package, style: _caption),
-            activeTrackColor: C.green,
-            activeThumbColor: Colors.white,
+            subtitle: Text(package, style: _caption(context)),
             value: _picked.contains(package),
             onChanged: (enabled) => setState(() {
               if (enabled) {
@@ -306,38 +443,55 @@ class _NotificationAppPickerState extends State<NotificationAppPicker> {
   }
 }
 
-const _caption = TextStyle(fontSize: 14, height: 1.35, color: C.inkSoft);
+TextStyle _caption(BuildContext context) => TextStyle(
+  fontSize: 14,
+  height: 1.35,
+  color: Theme.of(context).colorScheme.onSurfaceVariant,
+);
 const _label = TextStyle(
   fontSize: 16,
   height: 1.25,
   fontWeight: FontWeight.w600,
-  color: C.ink,
 );
 
-class _AppMark extends StatelessWidget {
+class _AppMark extends StatefulWidget {
+  final String package;
   final String label;
-  const _AppMark(this.label);
+  _AppMark(this.package, this.label) : super(key: ValueKey(package));
 
   @override
-  Widget build(BuildContext context) {
-    const colors = [
-      Color(0xFF245DA9),
-      Color(0xFF733F9D),
-      Color(0xFFA94618),
-      C.mintDeep,
-    ];
-    return ExcludeSemantics(
-      child: CircleAvatar(
-        radius: 16,
-        backgroundColor: colors[label.codeUnitAt(0) % colors.length],
-        foregroundColor: Colors.white,
-        child: Text(
-          label.characters.first.toUpperCase(),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-  }
+  State<_AppMark> createState() => _AppMarkState();
+}
+
+class _AppMarkState extends State<_AppMark> {
+  late final _icon = walletIcon(widget.package);
+
+  Widget _fallback() => CircleAvatar(
+    radius: 16,
+    backgroundColor: Theme.of(context).colorScheme.onSurface,
+    foregroundColor: Theme.of(context).colorScheme.surface,
+    child: Text(
+      widget.label.characters.first.toUpperCase(),
+      style: const TextStyle(fontWeight: FontWeight.bold),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: FutureBuilder<Uint8List?>(
+      future: _icon,
+      builder: (_, snapshot) {
+        final icon = snapshot.data;
+        if (icon == null || icon.isEmpty) return _fallback();
+        return Image.memory(
+          icon,
+          width: 32,
+          height: 32,
+          errorBuilder: (_, _, _) => _fallback(),
+        );
+      },
+    ),
+  );
 }
 
 class _SetupPage extends StatelessWidget {
@@ -361,7 +515,6 @@ class _SetupPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
     body: SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -376,8 +529,10 @@ class _SetupPage extends StatelessWidget {
                       context,
                     ).backButtonTooltip,
                     style: IconButton.styleFrom(
-                      side: const BorderSide(color: C.line),
-                      foregroundColor: C.ink,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
                     ),
                     onPressed: () => Navigator.maybePop(context),
                     icon: const Icon(
@@ -410,8 +565,6 @@ class _SetupPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.black,
-                foregroundColor: Colors.white,
                 minimumSize: const Size(0, 54),
                 shape: const StadiumBorder(),
                 textStyle: const TextStyle(
@@ -447,11 +600,10 @@ class _Heading extends StatelessWidget {
           height: 1.16,
           letterSpacing: -1,
           fontWeight: FontWeight.w800,
-          color: C.ink,
         ),
       ),
       const SizedBox(height: 10),
-      Text(lead, style: _caption.copyWith(fontSize: 16)),
+      Text(lead, style: _caption(context).copyWith(fontSize: 16)),
       const SizedBox(height: 20),
     ],
   );
@@ -474,7 +626,7 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: C.panel,
+    color: Theme.of(context).colorScheme.surfaceContainer,
     borderRadius: BorderRadius.circular(20),
     clipBehavior: Clip.antiAlias,
     child: child,
@@ -573,38 +725,49 @@ class _NotificationGuideState extends State<NotificationGuide> {
                               labels.isEmpty ||
                               labels.first.isEmpty
                           ? const Icon(Icons.account_balance_rounded)
-                          : Center(child: _AppMark(labels.first)),
+                          : Center(
+                              child: _AppMark(
+                                widget.packages.first,
+                                labels.first,
+                              ),
+                            ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Saat notifikasi masuk', style: _caption),
+                          Text(
+                            'Saat notifikasi masuk',
+                            style: _caption(context),
+                          ),
                           Text(summary, style: _label),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   child: Icon(
                     Icons.arrow_downward_rounded,
-                    color: Colors.black26,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     size: 18,
                   ),
                 ),
-                const Row(
+                Row(
                   children: [
-                    Mascot(size: 38, mood: Mood.happy),
-                    SizedBox(width: 12),
+                    const Mascot(size: 38, mood: Mood.happy),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Jalankan', style: _caption),
-                          Text('Catat ke Saku', style: _label),
+                          Text('Jalankan', style: _caption(context)),
+                          const Text('Catat ke Saku', style: _label),
                         ],
                       ),
                     ),
@@ -640,7 +803,7 @@ class _NotificationGuideState extends State<NotificationGuide> {
                       const SizedBox(height: 12),
                       Text(
                         'Langkah ${index + 1} dari ${_steps.length}',
-                        style: _caption,
+                        style: _caption(context),
                       ),
                       Text(_steps[index], style: _label),
                     ],
@@ -660,16 +823,18 @@ class _NotificationGuideState extends State<NotificationGuide> {
                 width: i == _page ? 18 : 7,
                 height: 7,
                 decoration: BoxDecoration(
-                  color: i == _page ? C.ink : C.line,
+                  color: i == _page
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.outlineVariant,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
           ],
         ),
         const SizedBox(height: 14),
-        const Text(
+        Text(
           'Android memberi akses luas ke notifikasi. Saku hanya memproses aplikasi pilihanmu di HP ini. Tanpa pilihan, pembacaan nonaktif. Izin bisa dicabut kapan saja.',
-          style: _caption,
+          style: _caption(context),
         ),
       ],
     );
@@ -698,7 +863,7 @@ class _AndroidStep extends StatelessWidget {
       width: 300,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -728,7 +893,7 @@ class _AndroidStep extends StatelessWidget {
                 : index == 3
                 ? 'Akses notifikasi diizinkan'
                 : 'Notifikasi perangkat',
-            style: _caption,
+            style: _caption(context),
           ),
           const SizedBox(height: 12),
           Container(
@@ -742,7 +907,7 @@ class _AndroidStep extends StatelessWidget {
                 if (index == 0)
                   const Mascot(size: 30)
                 else if (index == 2)
-                  const Icon(Icons.check, color: C.mintDeep)
+                  const Icon(Icons.check, color: C.green)
                 else
                   const Icon(Icons.tune_rounded),
                 const SizedBox(width: 8),

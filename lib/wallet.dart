@@ -288,7 +288,10 @@ class _WalletTabState extends State<WalletTab> {
                       ),
                       child: Text(
                         'Saldo dihitung sejak ${dateKeyOf(card.since)}. Transaksi sebelum saldo diatur hanya masuk riwayat.',
-                        style: const TextStyle(fontSize: 13, color: C.inkSoft),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.colors.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     Expanded(
@@ -426,7 +429,7 @@ class _WalletTabState extends State<WalletTab> {
                 Container(
                   padding: const EdgeInsets.fromLTRB(18, 16, 10, 16),
                   decoration: BoxDecoration(
-                    color: C.panel,
+                    color: context.colors.surfaceContainer,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -437,8 +440,8 @@ class _WalletTabState extends State<WalletTab> {
                           children: [
                             Text(
                               'Total saldo · $n kartu',
-                              style: const TextStyle(
-                                color: C.inkSoft,
+                              style: TextStyle(
+                                color: context.colors.onSurfaceVariant,
                                 fontSize: 14,
                               ),
                             ),

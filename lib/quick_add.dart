@@ -105,11 +105,11 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
             hintText: 'Makan bakso 25 ribu, kopi 7k',
             hintMaxLines: 2,
             filled: true,
-            fillColor: C.panel,
+            fillColor: context.colors.surfaceContainer,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(18),
-              borderSide: const BorderSide(color: C.line),
+              borderSide: BorderSide(color: context.colors.outlineVariant),
             ),
           ),
           onChanged: _updatePreview,
@@ -141,7 +141,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: C.panel,
+              color: context.colors.surfaceContainer,
               borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
@@ -149,7 +149,10 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
               children: [
                 Text(
                   '${preview.length} pengeluaran terbaca',
-                  style: const TextStyle(color: C.inkSoft, fontSize: 13),
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
                 for (final item in preview)
                   Padding(
@@ -238,7 +241,7 @@ class _ScanPickerState extends State<_ScanPicker> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: C.panel,
+            color: context.colors.surfaceContainer,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Wrap(
@@ -246,7 +249,10 @@ class _ScanPickerState extends State<_ScanPicker> {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             children: [
-              const Text('Total dipilih', style: TextStyle(color: C.inkSoft)),
+              Text(
+                'Total dipilih',
+                style: TextStyle(color: context.colors.onSurfaceVariant),
+              ),
               Text(formatRupiah(total), style: _heading),
             ],
           ),
@@ -278,7 +284,6 @@ class _ScanPickerState extends State<_ScanPicker> {
 }
 
 const _heading = TextStyle(
-  color: C.ink,
   fontWeight: FontWeight.w700,
   fontSize: 19,
   letterSpacing: -0.4,
@@ -302,7 +307,7 @@ class _Sheet extends StatelessWidget {
               height: 4,
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: C.line,
+                color: context.colors.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

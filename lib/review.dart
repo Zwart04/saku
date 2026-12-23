@@ -38,7 +38,9 @@ class ConfirmTab extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        backgroundColor: C.card,
+        backgroundColor: context.colors.brightness == Brightness.dark
+            ? context.colors.surfaceContainer
+            : context.colors.surface,
         title: const Text('Konfirmasi semua?'),
         content: Text(
           '${pendings.length} transaksi senilai ${formatRupiah(total)} akan masuk ke ringkasan pengeluaran.',
@@ -70,15 +72,14 @@ class ConfirmTab extends StatelessWidget {
             itemCount: count + 2,
             itemBuilder: (context, index) {
               if (index == 0) {
-                return const Padding(
-                  padding: EdgeInsets.only(bottom: 22),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 22),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Perlu dicek',
                         style: TextStyle(
-                          color: C.ink,
                           fontSize: 30,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -1,
@@ -87,7 +88,10 @@ class ConfirmTab extends StatelessWidget {
                       SizedBox(height: 6),
                       Text(
                         'Dari notifikasi bank dan dompet.\nCek kategorinya, lalu konfirmasi.',
-                        style: TextStyle(color: C.inkSoft, fontSize: 15),
+                        style: TextStyle(
+                          color: context.colors.onSurfaceVariant,
+                          fontSize: 15,
+                        ),
                       ),
                     ],
                   ),
@@ -134,11 +138,14 @@ class ConfirmTab extends StatelessWidget {
                         DateUtils.isSameDay(day, DateTime.now())
                             ? 'Hari ini'
                             : dateKeyOf(pending.timestamp),
-                        style: const TextStyle(color: C.inkSoft, fontSize: 13),
+                        style: TextStyle(
+                          color: context.colors.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   Material(
-                    color: C.panel,
+                    color: context.colors.surfaceContainer,
                     borderRadius: BorderRadius.circular(18),
                     child: PendingRow(
                       pending: pending,
@@ -187,10 +194,12 @@ class PendingRow extends StatelessWidget {
   Future<void> _edit(BuildContext context) async {
     final result = await showDialog<PendingExpense>(
       context: context,
-      barrierColor: Colors.black26,
+      barrierColor: Colors.black54,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-        backgroundColor: C.card,
+        backgroundColor: context.colors.brightness == Brightness.dark
+            ? context.colors.surfaceContainer
+            : context.colors.surface,
         clipBehavior: Clip.antiAlias,
         child: _EditSheet(
           pending,
@@ -272,7 +281,7 @@ class PendingRow extends StatelessWidget {
               Expanded(
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    backgroundColor: C.inset,
+                    backgroundColor: context.colors.surfaceContainerHighest,
                     minimumSize: const Size(48, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 9),
                   ),
@@ -330,7 +339,7 @@ class _SourceNameState extends State<_SourceName> {
           : '${snapshot.data ?? widget.package} · ${widget.time}',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 12, color: C.inkSoft),
+      style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
     ),
   );
 }
@@ -435,7 +444,7 @@ class _EditSheetState extends State<_EditSheet> {
                 decoration: InputDecoration(
                   labelText: 'Nama transaksi',
                   filled: true,
-                  fillColor: C.panel,
+                  fillColor: context.colors.surfaceContainerHighest,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide.none,
@@ -483,7 +492,7 @@ class _EditSheetState extends State<_EditSheet> {
                                         shape: BoxShape.circle,
                                         border: Border.all(
                                           color: category == option
-                                              ? C.ink
+                                              ? context.colors.onSurface
                                               : Colors.transparent,
                                           width: 2,
                                         ),
@@ -517,8 +526,8 @@ class _EditSheetState extends State<_EditSheet> {
                   Expanded(
                     child: FilledButton.tonal(
                       style: FilledButton.styleFrom(
-                        backgroundColor: C.panel,
-                        foregroundColor: C.ink,
+                        backgroundColor: context.colors.surfaceContainerHighest,
+                        foregroundColor: context.colors.onSurface,
                       ),
                       onPressed: widget.onReject,
                       child: const Text('Abaikan'),

@@ -6,8 +6,10 @@ Chat memakai [Qwen3 0.6B versi Q4_K_M dari Unsloth](https://huggingface.co/unslo
 
 ## Mulai
 
+Saku mengikuti tema HP, termasuk latar hitam AMOLED dalam mode gelap. Ketuk Lipat untuk menyapa atau geser jari di atasnya. Animasi mengikuti pengaturan pengurangan gerakan Android.
+
 1. Pilih folder lokal yang bisa ditulis. File JSON di folder tersebut tidak dienkripsi. Jangan izinkan dua aplikasi menulis ke folder yang sama.
-2. Di **Setelan → Aplikasi pilihan**, pilih aplikasi bank atau dompet digital. Pilihan kosong berarti tidak ada notifikasi yang dibaca. **Semua aplikasi** juga memeriksa pesan pribadi dan aplikasi baru, selalu sebagai draf. Hanya notifikasi pengeluaran dengan nominal Rp atau IDR yang terbaca Android dan dikenali yang diproses. Format tersembunyi atau ambigu dapat terlewat.
+2. Saat penyiapan pertama, Saku mencentang aplikasi keuangan yang dikenali di HP. Tinjau atau kosongkan pilihan sebelum mulai. Setelah pembaruan, pilihan lama tetap berlaku. Buka **Setelan → Aplikasi pilihan** untuk menambahkan aplikasi yang terdeteksi atau memilih manual. Pilihan kosong berarti tidak ada notifikasi yang dibaca. **Semua aplikasi** juga memeriksa pesan pribadi dan aplikasi baru, selalu sebagai draf. Hanya pengeluaran Rp atau IDR yang dikenali yang diproses. Format tersembunyi atau ambigu dapat terlewat.
 3. Buka **Pembaca notifikasi** dan berikan izin Android bila ingin menggunakan fitur ini. Gunakan **Uji notifikasi** untuk memeriksa akses. Simulasi tidak menambah pengeluaran.
 4. Buka **Cek**, koreksi nama atau kategori, lalu konfirmasi atau abaikan. Hanya transaksi yang dikonfirmasi masuk ringkasan, kecuali jika **Catat tanpa konfirmasi** diaktifkan. Android dapat membatasi layanan di latar belakang; periksa mutasi untuk memastikan tidak ada transaksi terlewat.
 

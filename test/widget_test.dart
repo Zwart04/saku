@@ -77,9 +77,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final sent = <String>[];
     var summaries = 0;
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
     await tester.pumpWidget(
       MaterialApp(
         theme: sakuTheme(),
+        darkTheme: sakuTheme(Brightness.dark),
         home: Scaffold(
           body: AgentTab(
             model: AiModel(),
@@ -104,6 +108,24 @@ void main() {
       ),
     );
     expect(find.text('Rp15.000'), findsOneWidget);
+    Color background() => tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(Scaffold),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color!;
+    expect(background(), Colors.white);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(background(), Colors.black);
+    expect(
+      tester.widget<Text>(find.text('Rp15.000')).style?.color,
+      Colors.white,
+    );
     await tester.tap(find.bySemanticsLabel('Sapa Lipat'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(summaries, 0);
@@ -122,7 +144,9 @@ void main() {
     );
     await tester.tap(find.text('Rekap minggu ini'));
     await tester.enterText(find.byType(TextField), ' kopi 12k ');
-    await tester.pump();
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(background(), Colors.white);
     await tester.tap(find.byTooltip('Kirim'));
     await tester.tap(find.byTooltip('Kirim'));
     expect(sent, ['Rekap minggu ini', 'kopi 12k']);
