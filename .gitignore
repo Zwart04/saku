@@ -10,6 +10,9 @@ build/
 .idea/
 
 # Android
+android/app/src/main/assets/*.gguf
+android/app/src/main/assets/Qwen3-LICENSE.txt
+android/app/src/main/assets/*.part
 android/.gradle/
 android/local.properties
 android/key.properties

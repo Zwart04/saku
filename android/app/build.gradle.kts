@@ -8,6 +8,7 @@ android {
     namespace = "id.zwart.saku"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+    androidResources.noCompress += "gguf"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

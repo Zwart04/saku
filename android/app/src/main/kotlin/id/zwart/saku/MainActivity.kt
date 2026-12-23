@@ -20,6 +20,8 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.IOException
 
 class MainActivity : FlutterActivity() {
 
@@ -53,6 +55,29 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, "saku/ai", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
+            if (call.method != "modelPath") {
+                result.notImplemented()
+            } else try {
+                val name = "qwen3-0.6b-q4_k_m.gguf"
+                val model = File(noBackupFilesDir, name)
+                val size = assets.openFd(name).use { it.length }
+                if (model.length() != size) {
+                    val tmp = File(noBackupFilesDir, "$name.part")
+                    try {
+                        assets.open(name).use { input -> tmp.outputStream().use { input.copyTo(it, 262144) } }
+                        if (tmp.length() != size || !tmp.renameTo(model)) throw IOException("Model tidak lengkap")
+                    } finally {
+                        tmp.delete()
+                    }
+                }
+                result.success(model.absolutePath)
+            } catch (e: IOException) {
+                result.error("model", e.message, null)
+            }
+        }
 
         MethodChannel(messenger, CHANNEL_FOLDER).setMethodCallHandler { call, result ->
             when (call.method) {

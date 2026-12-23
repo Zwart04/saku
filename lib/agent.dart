@@ -21,6 +21,10 @@ class AgentInfo extends AgentResult {
   AgentInfo(this.message);
 }
 
+class AgentQuestion extends AgentResult {
+  const AgentQuestion();
+}
+
 class MoneyAgent {
   static const List<String> categories = <String>[
     'Makanan',
@@ -35,124 +39,124 @@ class MoneyAgent {
 
   static final Map<String, List<String>> categoryKeywords =
       <String, List<String>>{
-    'Makanan': [
-      'makan',
-      'sarapan',
-      'lunch',
-      'dinner',
-      'bakso',
-      'mie',
-      'nasi',
-      'kopi',
-      'ngopi',
-      'snack',
-      'sate',
-      'seblak',
-      'geprek',
-      'warung',
-      'resto',
-      'cafe',
-      'warkop',
-      'martabak',
-      'roti',
-      'goreng',
-      'jajan',
-      'ayam',
-      'kentang',
-      'burger',
-      'pizza',
-      'starbucks',
-      'es krim',
-      'es teh',
-      'teh',
-      'susu',
-      'nescafe',
-      'kopi gold',
-      'matcha',
-    ],
-    'Transportasi': [
-      'gojek',
-      'grab',
-      'ojek',
-      'ojol',
-      'bensin',
-      'pertalite',
-      'pertamax',
-      'parkir',
-      'tol',
-      'transport',
-      'kereta',
-      'krl',
-      'bus',
-      'taksi',
-      'maxim',
-      'setrum',
-    ],
-    'Belanja': [
-      'belanja',
-      'tokopedia',
-      'shopee',
-      'bukalapak',
-      'lazada',
-      'toko',
-      'minimarket',
-      'indomaret',
-      'alfamart',
-      'supermarket',
-      'baju',
-      'sepatu',
-      'renceng',
-      'pack',
-    ],
-    'Tagihan': [
-      'pulsa',
-      'listrik',
-      'pdam',
-      'wifi',
-      'internet',
-      'token',
-      'tagihan',
-      'pln',
-      'netflix',
-      'spotify',
-      'iuran',
-      'langganan',
-      'canva',
-    ],
-    'Hiburan': [
-      'game',
-      'film',
-      'nonton',
-      'bioskop',
-      'tiket',
-      'wisata',
-      'liburan',
-      'konser',
-      'playstation',
-      'xbox',
-      'steam',
-    ],
-    'Kesehatan': [
-      'obat',
-      'dokter',
-      'klinik',
-      'apotik',
-      'apotek',
-      'periksa',
-      'vitamin',
-      'rumah sakit',
-    ],
-    'Pendidikan': [
-      'kuliah',
-      'buku',
-      'kursus',
-      'les',
-      'sekolah',
-      'spp',
-      'skripsi',
-      'uang sekolah',
-    ],
-  };
+        'Makanan': [
+          'makan',
+          'sarapan',
+          'lunch',
+          'dinner',
+          'bakso',
+          'mie',
+          'nasi',
+          'kopi',
+          'ngopi',
+          'snack',
+          'sate',
+          'seblak',
+          'geprek',
+          'warung',
+          'resto',
+          'cafe',
+          'warkop',
+          'martabak',
+          'roti',
+          'goreng',
+          'jajan',
+          'ayam',
+          'kentang',
+          'burger',
+          'pizza',
+          'starbucks',
+          'es krim',
+          'es teh',
+          'teh',
+          'susu',
+          'nescafe',
+          'kopi gold',
+          'matcha',
+        ],
+        'Transportasi': [
+          'gojek',
+          'grab',
+          'ojek',
+          'ojol',
+          'bensin',
+          'pertalite',
+          'pertamax',
+          'parkir',
+          'tol',
+          'transport',
+          'kereta',
+          'krl',
+          'bus',
+          'taksi',
+          'maxim',
+          'setrum',
+        ],
+        'Belanja': [
+          'belanja',
+          'tokopedia',
+          'shopee',
+          'bukalapak',
+          'lazada',
+          'toko',
+          'minimarket',
+          'indomaret',
+          'alfamart',
+          'supermarket',
+          'baju',
+          'sepatu',
+          'renceng',
+          'pack',
+        ],
+        'Tagihan': [
+          'pulsa',
+          'listrik',
+          'pdam',
+          'wifi',
+          'internet',
+          'token',
+          'tagihan',
+          'pln',
+          'netflix',
+          'spotify',
+          'iuran',
+          'langganan',
+          'canva',
+        ],
+        'Hiburan': [
+          'game',
+          'film',
+          'nonton',
+          'bioskop',
+          'tiket',
+          'wisata',
+          'liburan',
+          'konser',
+          'playstation',
+          'xbox',
+          'steam',
+        ],
+        'Kesehatan': [
+          'obat',
+          'dokter',
+          'klinik',
+          'apotik',
+          'apotek',
+          'periksa',
+          'vitamin',
+          'rumah sakit',
+        ],
+        'Pendidikan': [
+          'kuliah',
+          'buku',
+          'kursus',
+          'les',
+          'sekolah',
+          'spp',
+          'skripsi',
+          'uang sekolah',
+        ],
+      };
 
   static final Map<String, int> monthNames = <String, int>{
     'januari': 1,
@@ -196,31 +200,40 @@ class MoneyAgent {
   static final RegExp reDashWord = RegExp(
     r'(grafik|chart|kartu|dashboard|tampil|menampilkan|lihat|rekap|ringkasan|berapa|total|reset)',
   );
-  static final RegExp reAddCard =
-      RegExp(r'(tambah|buat|bikin)\s+(?:satu\s+)?kartu\s+(.*)');
-  static final RegExp reDelCard =
-      RegExp(r'(hapus|buang)\s+(?:satu\s+)?kartu\s+(.*)');
+  static final RegExp reAddCard = RegExp(
+    r'(tambah|buat|bikin)\s+(?:satu\s+)?kartu\s+(.*)',
+  );
+  static final RegExp reDelCard = RegExp(
+    r'(hapus|buang)\s+(?:satu\s+)?kartu\s+(.*)',
+  );
   static final RegExp reChangeChart = RegExp(
-      r'(?:ubah|ganti|jadikan|set)\b.*?\b(?:grafik|chart)\b.*',
-      caseSensitive: false);
+    r'(?:ubah|ganti|jadikan|set)\b.*?\b(?:grafik|chart)\b.*',
+    caseSensitive: false,
+  );
   static final RegExp reShowRange = RegExp(
-      r'(?:tampilkan|lihat|pamerkan)\s+(?:pengeluaran|belanja|spend)\s+(.*)',
-      caseSensitive: false);
+    r'(?:tampilkan|lihat|pamerkan)\s+(?:pengeluaran|belanja|spend)\s+(.*)',
+    caseSensitive: false,
+  );
   static final RegExp reSummary = RegExp(
-      r'\b(?:berapa|total|ringkasan|rekap|laporan)\b',
-      caseSensitive: false);
-  static final RegExp reResetDash =
-      RegExp(r'reset\s+dashboard', caseSensitive: false);
+    r'\b(?:berapa|total|ringkasan|rekap|laporan)\b',
+    caseSensitive: false,
+  );
+  static final RegExp reResetDash = RegExp(
+    r'reset\s+dashboard',
+    caseSensitive: false,
+  );
   static final RegExp reNdays = RegExp(
-      r'(\d+)\s*s?hari\s*(terakhir|lalu|belakang)',
-      caseSensitive: false);
+    r'(\d+)\s*s?hari\s*(terakhir|lalu|belakang)',
+    caseSensitive: false,
+  );
 
   static const _number =
       r'(?:\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?!\d|[.,]\d)';
   static const _unit = r'(ribu|rb|k|jt|juta)\b';
   static final _currency = RegExp(
-      r'\b(?:rp\.?|idr)\s*(' + _number + r')(?:\s*' + _unit + r')?\b',
-      caseSensitive: false);
+    r'\b(?:rp\.?|idr)\s*(' + _number + r')(?:\s*' + _unit + r')?\b',
+    caseSensitive: false,
+  );
   static final _withUnit = RegExp(r'\b(' + _number + r')\s*' + _unit);
   static final _plain = RegExp(r'\b(?=\d[\d.,]{3})(' + _number + r')\b');
 
@@ -228,8 +241,9 @@ class MoneyAgent {
   /// → dua bagian terpisah; dipisah koma, newline, atau " terus/trus ".
   static List<String> splitItems(String raw) {
     final text = raw.replaceAll('\n', ' , ').replaceAll(RegExp(r'\s+'), ' ');
-    final parts =
-        text.split(RegExp(r'(?<!\d),|,(?!\d)|\s(?:terus|trus|abis)\s'));
+    final parts = text.split(
+      RegExp(r'(?<!\d),|,(?!\d)|\s(?:terus|trus|abis)\s'),
+    );
     return parts.map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
   }
 
@@ -240,14 +254,33 @@ class MoneyAgent {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  static final _advice = RegExp(
+    r'\b(saran|tips|hemat|menghemat|anggaran|budget|menabung|nabung|gaji|rencana|sebaiknya|kalau|jika|misal|misalnya|apakah|boleh|bisa|bagaimana|gimana|kenapa|mengapa|jelaskan|analisis|analisa|jangan|andaikan|simulasi|target|worth it)\b',
+  );
+
   static AgentResult run(
-      String commandRaw, List<Expense> expenses, List<CardDef> cards) {
+    String commandRaw,
+    List<Expense> expenses,
+    List<CardDef> cards,
+  ) {
     final command = normalize(commandRaw);
     if (command.isEmpty) return AgentInfo(helpText());
+    if (_advice.hasMatch(command) || command.startsWith('ai:')) {
+      return const AgentQuestion();
+    }
+
+    if (command.contains('?') || command.startsWith('berapa ')) {
+      if (reSummary.hasMatch(command) && parseAmountOf(command) == null) {
+        return buildSummary(command, expenses);
+      }
+      return const AgentQuestion();
+    }
 
     if (reResetDash.hasMatch(command)) {
       return AgentDashboardUpdated(
-          getDefaultDashboard(), 'Dashboard dikembalikan ke tampilan awal.');
+        getDefaultDashboard(),
+        'Dashboard dikembalikan ke tampilan awal.',
+      );
     }
 
     if (reDashWord.hasMatch(command)) {
@@ -267,18 +300,22 @@ class MoneyAgent {
     if (items.isNotEmpty) {
       final expensesOut = <Expense>[];
       for (final item in items) {
-        expensesOut.add(Expense.create(
-          amount: item.amount,
-          category: personalCategory(item.merchant, expenses, item.category),
-          merchant: item.merchant,
-          note: item.rawSegment,
-          source: 'agent',
-        ));
+        expensesOut.add(
+          Expense.create(
+            amount: item.amount,
+            category: personalCategory(item.merchant, expenses, item.category),
+            merchant: item.merchant,
+            note: item.rawSegment,
+            source: 'agent',
+          ),
+        );
       }
       final detail = expensesOut
-          .map((e) =>
-              '• ${e.category}: ${formatRupiah(e.amount)}' +
-              (e.merchant.isNotEmpty ? ' (${e.merchant})' : ''))
+          .map(
+            (e) =>
+                '• ${e.category}: ${formatRupiah(e.amount)}' +
+                (e.merchant.isNotEmpty ? ' (${e.merchant})' : ''),
+          )
           .join('\n');
       final total = expensesOut.fold(0, (sum, e) => sum + e.amount);
       return AgentRecorded(
@@ -287,10 +324,11 @@ class MoneyAgent {
       );
     }
 
-    return AgentInfo(helpText());
+    return const AgentQuestion();
   }
 
-  static String helpText() => 'Hmm, belum paham. Coba misalnya:\n'
+  static String helpText() =>
+      'Hmm, belum paham. Coba misalnya:\n'
       '• makan bakso 25 ribu\n'
       '• kopi gold 7k, nescafe ice 1 renceng 13900\n'
       '• ubah grafik jadi pie\n'
@@ -300,7 +338,8 @@ class MoneyAgent {
 
   static int? parseAmountOf(String textRaw) {
     final text = normalize(textRaw);
-    final match = _currency.firstMatch(text) ??
+    final match =
+        _currency.firstMatch(text) ??
         _withUnit.firstMatch(text) ??
         _plain.firstMatch(text);
     return match == null ? null : _rupiah(match);
@@ -335,18 +374,24 @@ class MoneyAgent {
       final amount = parseAmountOf(segment);
       if (amount == null || amount <= 0) continue;
       final cat = guessCategoryAndMerchant(segment);
-      out.add(ParsedItem(
+      out.add(
+        ParsedItem(
           amount: amount,
           category: cat.$1,
           merchant: cat.$2,
-          rawSegment: segment));
+          rawSegment: segment,
+        ),
+      );
     }
     return out;
   }
 
   // K-nearest neighbours: only confirmed history, bounded work, no model download.
   static String personalCategory(
-      String merchant, List<Expense> history, String fallback) {
+    String merchant,
+    List<Expense> history,
+    String fallback,
+  ) {
     final query = normalize(merchant);
     if (query.isEmpty || categories.any((c) => normalize(c) == query))
       return fallback;
@@ -388,14 +433,18 @@ class MoneyAgent {
         .replaceAll(RegExp(r'(?:rp\.?|idr)\s*\d[\d.,]*'), ' ')
         .replaceAll(RegExp(r'\d[\d.,]{3,}'), ' ')
         .replaceAll(
-            RegExp(r'\d+\s*(?:ribu|rb|k|jt|juta)\b', caseSensitive: false), ' ')
+          RegExp(r'\d+\s*(?:ribu|rb|k|jt|juta)\b', caseSensitive: false),
+          ' ',
+        )
         .replaceAll(RegExp(r'[^a-z\s-]'), ' ');
     final words = merchant
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
         .where((w) => !_stopWords.contains(w))
-        .map((w) =>
-            w.isEmpty ? w : w.substring(0, 1).toUpperCase() + w.substring(1))
+        .map(
+          (w) =>
+              w.isEmpty ? w : w.substring(0, 1).toUpperCase() + w.substring(1),
+        )
         .toList();
     merchant = words.join(' ');
     if (merchant.length > 40) merchant = merchant.substring(0, 40).trim();
@@ -428,8 +477,10 @@ class MoneyAgent {
 
   static ChartKind? chartKindOf(String text) {
     for (final entry in chartKindWords.entries) {
-      final rx = RegExp(r'\b' + RegExp.escape(entry.key) + r'\b',
-          caseSensitive: false);
+      final rx = RegExp(
+        r'\b' + RegExp.escape(entry.key) + r'\b',
+        caseSensitive: false,
+      );
       if (rx.hasMatch(text)) return entry.value;
     }
     return null;
@@ -507,7 +558,7 @@ class MoneyAgent {
         return (
           from,
           to,
-          from == to ? pretty(from) : '${pretty(from)} – ${pretty(to)}'
+          from == to ? pretty(from) : '${pretty(from)} – ${pretty(to)}',
         );
       } catch (_) {
         return null;
@@ -530,20 +581,20 @@ class MoneyAgent {
   }
 
   static String monthLabel(int month) => const [
-        '',
-        'Januari',
-        'Februari',
-        'Maret',
-        'April',
-        'Mei',
-        'Juni',
-        'Juli',
-        'Agustus',
-        'September',
-        'Oktober',
-        'November',
-        'Desember',
-      ][month];
+    '',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ][month];
 
   static String pretty(DateTime d) => '${d.day} ${monthLabel(d.month)}';
 
@@ -556,7 +607,9 @@ class MoneyAgent {
         .map((c) => c.type == 'chart' ? c.copyWith(chartKind: kind) : c)
         .toList();
     return AgentDashboardUpdated(
-        updated, 'Semua kartu grafik diubah ke ${chartLabel(kind)}.');
+      updated,
+      'Semua kartu grafik diubah ke ${chartLabel(kind)}.',
+    );
   }
 
   static AgentResult buildShowRange(String rest, List<CardDef> cards) {
@@ -575,11 +628,13 @@ class MoneyAgent {
           .where((c) => !(c.startDate == iso(from) && c.endDate == iso(to)))
           .toList();
       return AgentDashboardUpdated(
-          remaining + [newCard], 'Kartu grafik $label ditambahkan.');
+        remaining + [newCard],
+        'Kartu grafik $label ditambahkan.',
+      );
     }
     final days =
         int.tryParse(RegExp(r'\b(\d+)\b').firstMatch(rest)?.group(1) ?? '') ??
-            30;
+        30;
     final newCard = CardDef.create(
       type: 'chart',
       title: 'Trend terakhir $days hari',
@@ -587,7 +642,9 @@ class MoneyAgent {
       days: days,
     );
     return AgentDashboardUpdated(
-        cards + [newCard], 'Kartu trend $days hari ditambahkan.');
+      cards + [newCard],
+      'Kartu trend $days hari ditambahkan.',
+    );
   }
 
   static String iso(DateTime d) =>
@@ -598,7 +655,7 @@ class MoneyAgent {
     final range = parseDateRange(rest);
     final days =
         int.tryParse(RegExp(r'\b(\d+)\b').firstMatch(rest)?.group(1) ?? '') ??
-            30;
+        30;
 
     CardDef card;
     if (kind != null) {
@@ -637,7 +694,10 @@ class MoneyAgent {
       );
     } else {
       card = CardDef.create(
-          type: 'total', title: 'Total terakhir $days hari', days: days);
+        type: 'total',
+        title: 'Total terakhir $days hari',
+        days: days,
+      );
     }
     return AgentDashboardUpdated(cards + [card], 'Kartu baru: ${card.title}');
   }
@@ -648,22 +708,26 @@ class MoneyAgent {
     if (keyword.isEmpty)
       return AgentInfo('Kartu mana yang mau dihapus? Misal: hapus kartu pie.');
     final targets = cards
-        .where((c) =>
-            normalize(c.title).contains(keyword) ||
-            c.chartKind.name == keyword ||
-            c.type == keyword)
+        .where(
+          (c) =>
+              normalize(c.title).contains(keyword) ||
+              c.chartKind.name == keyword ||
+              c.type == keyword,
+        )
         .toList();
     if (targets.isEmpty)
       return AgentInfo('Tidak ada kartu yang cocok dengan "$rest".');
     final remaining = cards.where((c) => !targets.contains(c)).toList();
     if (remaining.isEmpty)
       return AgentInfo(
-          'Dashboard tidak bisa kosong — sisakan minimal 1 kartu.');
+        'Dashboard tidak bisa kosong — sisakan minimal 1 kartu.',
+      );
     return AgentDashboardUpdated(remaining, 'Kartu "$keyword" dihapus.');
   }
 
   static AgentResult buildSummary(String command, List<Expense> expenses) {
-    final range = parseDateRange(command) ??
+    final range =
+        parseDateRange(command) ??
         (
           DateTime(DateTime.now().year, DateTime.now().month, 1),
           DateTime.now(),
@@ -673,9 +737,11 @@ class MoneyAgent {
     final fromKey = iso(from);
     final toKey = iso(to);
     final list = expenses
-        .where((e) =>
-            e.dateKey.compareTo(fromKey) >= 0 &&
-            e.dateKey.compareTo(toKey) <= 0)
+        .where(
+          (e) =>
+              e.dateKey.compareTo(fromKey) >= 0 &&
+              e.dateKey.compareTo(toKey) <= 0,
+        )
         .toList();
     if (list.isEmpty)
       return AgentInfo('Belum ada pengeluaran di periode $label.');
@@ -691,7 +757,8 @@ class MoneyAgent {
         .map((e) => '• ${e.key}: ${formatRupiah(e.value)}')
         .join('\n');
     return AgentInfo(
-        'Total $label: ${formatRupiah(total)} dari ${list.length} transaksi.\nKategori terbesar:\n$top');
+      'Total $label: ${formatRupiah(total)} dari ${list.length} transaksi.\nKategori terbesar:\n$top',
+    );
   }
 
   static DateTime startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -707,17 +774,22 @@ class MoneyAgent {
     r'\b(?:dideb[ei]t(?:kan)?|terdeb[ei]t|debited|dibelanjakan|berkurang|membayar|dibayar|paid|mengirim|dikirim ke|transfer keluar|tarik tunai|penarikan tunai|transaksi deb[ei]t|mutasi deb[ei]t|debet|debit sebesar)\b',
   );
   static final _payment = RegExp(
-      r'\b(?:pembayaran|pembelian|bayar|belanja|qris|payment|purchase|debit|transfer|kirim uang|kartu kredit|transaksi di)\b');
-  static final _success =
-      RegExp(r'\b(?:berhasil|sukses|selesai|lunas|successful|completed)\b');
-  static final _merchantTransaction =
-      RegExp(r'\btransaksi\b.*\b(?:di|merchant)\b');
-  static final _toSelf =
-      RegExp(r'\bke (?:rekening |akun )?(?:anda|kamu|saya)\b');
+    r'\b(?:pembayaran|pembelian|bayar|belanja|qris|payment|purchase|debit|transfer|kirim uang|kartu kredit|transaksi di)\b',
+  );
+  static final _success = RegExp(
+    r'\b(?:berhasil|sukses|selesai|lunas|successful|completed)\b',
+  );
+  static final _merchantTransaction = RegExp(
+    r'\btransaksi\b.*\b(?:di|merchant)\b',
+  );
+  static final _toSelf = RegExp(
+    r'\bke (?:rekening |akun )?(?:anda|kamu|saya)\b',
+  );
   static final _from = RegExp(r'\bdari\b');
   static final _to = RegExp(r'\b(?:ke|kepada|keluar|dideb[ei]t)\b');
   static final _notPrice = RegExp(
-      r'\b(?:saldo(?: akhir| tersisa| anda)?|sisa|limit|biaya(?: admin)?|diskon)\s*[:=]?\s*$');
+    r'\b(?:saldo(?: akhir| tersisa| anda)?|sisa|limit|biaya(?: admin)?|diskon)\s*[:=]?\s*$',
+  );
   static final _destination = RegExp(
     r'\b(?:ke(?:pada)?|di|merchant|at)(?:\s*:\s*|\s+)([^,;!\n]{1,60}?)(?=\s+(?:sebesar|senilai|sejumlah|nominal|total|rp\.?(?=\s*\d)|idr|pada|tanggal|tgl|via|dengan|dari|telah|sudah|berhasil|sukses|ref|saldo|no|jam)(?![a-z])|[.,;!\n]|$)',
     caseSensitive: false,
@@ -730,12 +802,14 @@ class MoneyAgent {
     if (!_outgoing.hasMatch(normalized)) {
       if (!_success.hasMatch(normalized)) return null;
       if (!_payment.hasMatch(normalized) &&
-          !_merchantTransaction.hasMatch(normalized)) return null;
+          !_merchantTransaction.hasMatch(normalized))
+        return null;
     }
     if (_toSelf.hasMatch(normalized)) return null;
     if (normalized.contains('transfer') &&
         _from.hasMatch(normalized) &&
-        !_to.hasMatch(normalized)) return null;
+        !_to.hasMatch(normalized))
+      return null;
     final match = _currency.firstMatch(normalized);
     if (match == null) return null;
     final before = normalized.substring(0, match.start);
@@ -746,7 +820,7 @@ class MoneyAgent {
     final fallback = title.replaceAll(_currency, '').trim();
     return (
       amount,
-      destination ?? (fallback.isEmpty ? 'Pembayaran' : fallback)
+      destination ?? (fallback.isEmpty ? 'Pembayaran' : fallback),
     );
   }
 
@@ -760,9 +834,10 @@ class ParsedItem {
   final String merchant;
   final String rawSegment;
 
-  const ParsedItem(
-      {required this.amount,
-      required this.category,
-      required this.merchant,
-      required this.rawSegment});
+  const ParsedItem({
+    required this.amount,
+    required this.category,
+    required this.merchant,
+    required this.rawSegment,
+  });
 }

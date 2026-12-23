@@ -24,28 +24,33 @@ void main() {
       expect(MoneyAgent.parseAmountOf('nescafe 13900'), 13900);
       expect(MoneyAgent.parseAmountOf('Rp25.000'), 25000);
       expect(
-          MoneyAgent.parseAmountOf('kamu menerima rp10.000 dari gopay'), 10000);
+        MoneyAgent.parseAmountOf('kamu menerima rp10.000 dari gopay'),
+        10000,
+      );
     });
   });
 
   group('parseExpenseItems (multi-item)', () {
     test('koma desimal bukan pemisah item', () {
-      final items =
-          MoneyAgent.parseExpenseItems('susu Rp12.500,00, bensin 25,5 ribu');
+      final items = MoneyAgent.parseExpenseItems(
+        'susu Rp12.500,00, bensin 25,5 ribu',
+      );
       expect(items.map((item) => item.amount), [12500, 25500]);
     });
 
     test('dua item dipisah koma', () {
       final items = MoneyAgent.parseExpenseItems(
-          'kopi gold 7k, nescafe ice 1 renceng 13900');
+        'kopi gold 7k, nescafe ice 1 renceng 13900',
+      );
       expect(items.length, 2);
       expect(items[0].amount, 7000);
       expect(items[1].amount, 13900);
     });
 
     test('item dipisah "terus"', () {
-      final items =
-          MoneyAgent.parseExpenseItems('makan siang 15 ribu terus ojek 8k');
+      final items = MoneyAgent.parseExpenseItems(
+        'makan siang 15 ribu terus ojek 8k',
+      );
       expect(items.length, 2);
       expect(items[0].amount, 15000);
       expect(items[1].amount, 8000);
@@ -53,30 +58,53 @@ void main() {
   });
 
   group('run', () {
+    test('pertanyaan AI tidak mencatat nominal atau mengubah laporan', () {
+      for (final text in [
+        'Bagaimana cara lebih hemat?',
+        'Beri saran untuk gaji 5 juta',
+        'Kopi 20k terlalu mahal?',
+        'AI: reset dashboard',
+        'AI: kopi 18 ribu',
+        'Ceritakan lagi',
+      ]) {
+        expect(
+          MoneyAgent.run(text, [], getDefaultDashboard()),
+          isA<AgentQuestion>(),
+          reason: text,
+        );
+      }
+    });
     test('offline merchant classifier learns from history, not amounts', () {
       Expense example(String name) => Expense.create(
-          amount: 8000,
-          category: 'Pendidikan',
-          merchant: name,
-          note: '',
-          source: 'notification');
+        amount: 8000,
+        category: 'Pendidikan',
+        merchant: name,
+        note: '',
+        source: 'notification',
+      );
       final history = [
         example('Ruang Nusa Timur'),
-        example('Ruang Nusa Barat')
+        example('Ruang Nusa Barat'),
       ];
       final result =
           MoneyAgent.run('ruang nusa 25k', history, []) as AgentRecorded;
       expect(result.expenses.single.category, 'Pendidikan');
       expect(result.expenses.single.amount, 25000);
       expect(
-          MoneyAgent.personalCategory('Nusa', history, 'Lainnya'), 'Lainnya');
+        MoneyAgent.personalCategory('Nusa', history, 'Lainnya'),
+        'Lainnya',
+      );
       expect(
-          MoneyAgent.personalCategory('ruang nusa timur', history, 'Belanja'),
-          'Pendidikan');
+        MoneyAgent.personalCategory('ruang nusa timur', history, 'Belanja'),
+        'Pendidikan',
+      );
     });
     test('catat pengeluaran makanan', () {
       final r = MoneyAgent.run(
-          'makan bakso 25 ribu', <Expense>[], getDefaultDashboard());
+        'makan bakso 25 ribu',
+        <Expense>[],
+        getDefaultDashboard(),
+      );
       expect(r, isA<AgentRecorded>());
       final rec = r as AgentRecorded;
       expect(rec.expenses.length, 1);
@@ -94,8 +122,11 @@ void main() {
     });
 
     test('tampilkan rentang 1-7 Oktober', () {
-      final r = MoneyAgent.run('tampilkan pengeluaran 1-7 Oktober', <Expense>[],
-          getDefaultDashboard());
+      final r = MoneyAgent.run(
+        'tampilkan pengeluaran 1-7 Oktober',
+        <Expense>[],
+        getDefaultDashboard(),
+      );
       expect(r, isA<AgentDashboardUpdated>());
       final upd = r as AgentDashboardUpdated;
       final newCard = upd.cards.last;
@@ -115,8 +146,9 @@ void main() {
         source: 'manual',
         timestamp: now.millisecondsSinceEpoch,
       );
-      final r = MoneyAgent.run(
-          'total bulan ini', <Expense>[e], getDefaultDashboard());
+      final r = MoneyAgent.run('total bulan ini', <Expense>[
+        e,
+      ], getDefaultDashboard());
       expect(r, isA<AgentInfo>());
       expect((r as AgentInfo).message.contains('Total'), isTrue);
       expect(r.message.contains('Makanan'), isTrue);
@@ -126,12 +158,14 @@ void main() {
   group('parseNotification', () {
     test('Jago: nominal dan nama warung dari pemberitahuan pembayaran', () {
       expect(
-          MoneyAgent.parseNotification('Jago',
-              'Kamu telah membayar Rp 15.000 ke WARUNG MAKAN SATE CAK FIK. Butuh bantuan?'),
-          (15000, 'WARUNG MAKAN SATE CAK FIK'));
+        MoneyAgent.parseNotification(
+          'Jago',
+          'Kamu telah membayar Rp 15.000 ke WARUNG MAKAN SATE CAK FIK. Butuh bantuan?',
+        ),
+        (15000, 'WARUNG MAKAN SATE CAK FIK'),
+      );
     });
-    test('myBCA memilih nominal transaksi, bukan nomor rekening atau saldo',
-        () {
+    test('myBCA memilih nominal transaksi, bukan nomor rekening atau saldo', () {
       final payment = MoneyAgent.parseNotification(
         'myBCA',
         'Rekening 1234567890 telah didebet sebesar Rp. 1.200.000,00 di TOKO MAJU. Saldo Rp5.000.000,00',
@@ -141,59 +175,79 @@ void main() {
 
     test('BCA mobile QRIS, transfer dan debit', () {
       expect(
-          MoneyAgent.parseNotification('Pembayaran QRIS Berhasil',
-              'Pembayaran di Kedai Kopi sebesar Rp18.500,00 pada 10/10/2026.'),
-          (18500, 'Kedai Kopi'));
+        MoneyAgent.parseNotification(
+          'Pembayaran QRIS Berhasil',
+          'Pembayaran di Kedai Kopi sebesar Rp18.500,00 pada 10/10/2026.',
+        ),
+        (18500, 'Kedai Kopi'),
+      );
       expect(
-          MoneyAgent.parseNotification('m-Transfer BERHASIL',
-                  'Ke: BUDI\nRp. 25,000.00\nNo. Ref 123456')
-              ?.$1,
-          25000);
+        MoneyAgent.parseNotification(
+          'm-Transfer BERHASIL',
+          'Ke: BUDI\nRp. 25,000.00\nNo. Ref 123456',
+        )?.$1,
+        25000,
+      );
       expect(
-          MoneyAgent.parseNotification(
-                  'BCA', 'Transaksi Debit BCA IDR 120,000.00 di ALFAMART')
-              ?.$1,
-          120000);
+        MoneyAgent.parseNotification(
+          'BCA',
+          'Transaksi Debit BCA IDR 120,000.00 di ALFAMART',
+        )?.$1,
+        120000,
+      );
       expect(
-          MoneyAgent.parseNotification(
-              'myBCA', 'Transaksi sebesar Rp42.500 di KOPI PAGI berhasil.'),
-          (42500, 'KOPI PAGI'));
+        MoneyAgent.parseNotification(
+          'myBCA',
+          'Transaksi sebesar Rp42.500 di KOPI PAGI berhasil.',
+        ),
+        (42500, 'KOPI PAGI'),
+      );
       expect(
-          MoneyAgent.parseNotification('Uji Saku',
-              'Pembayaran QRIS Rp25.000 di Kedai Kopi berhasil. Hanya simulasi.'),
-          (25000, 'Kedai Kopi'));
+        MoneyAgent.parseNotification(
+          'Uji Saku',
+          'Pembayaran QRIS Rp25.000 di Kedai Kopi berhasil. Hanya simulasi.',
+        ),
+        (25000, 'Kedai Kopi'),
+      );
     });
 
-    test('tolak dana masuk, kode keamanan, promo, dan transaksi belum final',
-        () {
-      for (final text in [
-        'Kamu menerima Rp10.000 dari GoPay. Butuh bantuan?',
-        'Transfer masuk Rp35.000 berhasil',
-        'Transfer berhasil dari Jago Rp50.000',
-        'Transfer berhasil Rp55.000 ke rekening Anda',
-        'Rekening Anda dikredit Rp250.000,00',
-        'Pembayaran QRIS berhasil diterima Rp25.000',
-        'Top up saldo Rp25.000 berhasil',
-        'Refund pembayaran berhasil Rp25.000',
-        'Kode OTP 123456 untuk pembayaran QRIS Rp10.000 berhasil dibuat',
-        'Kode verifikasi transaksi debit Rp18.000: 777777',
-        'Dapatkan cashback Rp10.000 setelah pembayaran berhasil',
-        'Pembayaran gagal. Saldo berkurang Rp25.000',
-        'Pembayaran Rp18.000 belum berhasil',
-        'Transfer Rp30.000 sedang diproses',
-        'Pembayaran berhasil. Saldo akhir Rp123.000',
-        'Saldo Rp250.000,00',
-        'Pembayaran berhasil. No. Ref 123456789',
-        'Transaksi debit Rp0,00',
-      ]) {
-        expect(MoneyAgent.parseNotification('BCA mobile', text), isNull,
-            reason: text);
-      }
-    });
+    test(
+      'tolak dana masuk, kode keamanan, promo, dan transaksi belum final',
+      () {
+        for (final text in [
+          'Kamu menerima Rp10.000 dari GoPay. Butuh bantuan?',
+          'Transfer masuk Rp35.000 berhasil',
+          'Transfer berhasil dari Jago Rp50.000',
+          'Transfer berhasil Rp55.000 ke rekening Anda',
+          'Rekening Anda dikredit Rp250.000,00',
+          'Pembayaran QRIS berhasil diterima Rp25.000',
+          'Top up saldo Rp25.000 berhasil',
+          'Refund pembayaran berhasil Rp25.000',
+          'Kode OTP 123456 untuk pembayaran QRIS Rp10.000 berhasil dibuat',
+          'Kode verifikasi transaksi debit Rp18.000: 777777',
+          'Dapatkan cashback Rp10.000 setelah pembayaran berhasil',
+          'Pembayaran gagal. Saldo berkurang Rp25.000',
+          'Pembayaran Rp18.000 belum berhasil',
+          'Transfer Rp30.000 sedang diproses',
+          'Pembayaran berhasil. Saldo akhir Rp123.000',
+          'Saldo Rp250.000,00',
+          'Pembayaran berhasil. No. Ref 123456789',
+          'Transaksi debit Rp0,00',
+        ]) {
+          expect(
+            MoneyAgent.parseNotification('BCA mobile', text),
+            isNull,
+            reason: text,
+          );
+        }
+      },
+    );
 
     test('transfer berhasil gopay', () {
       final p = MoneyAgent.parseNotification(
-          'Transfer berhasil', 'Rp10.000 udah dikirim ke BANK JAGO Muammar');
+        'Transfer berhasil',
+        'Rp10.000 udah dikirim ke BANK JAGO Muammar',
+      );
       expect(p, isNotNull);
       expect(p!.$1, 10000);
     });
